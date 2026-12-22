@@ -7,7 +7,7 @@ import { holdTaps } from "./tap.js";
 import { kstDateLabel, needsKoFont, safeName } from "./lib.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
-import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, nextNo, itemFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, PAGE_H, type Est, type EstType, type Item, type Op, type Saved, type VatMode } from "./estimate-lib.js";
+import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, PAGE_H, type Est, type EstType, type Item, type Op, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
 const DPI = 200, JPG_Q = 0.92;
@@ -52,8 +52,8 @@ async function ensureFont(pages: Op[][]): Promise<boolean> {
   if (!document.fonts || text === fontKey) return false;
   const core = await (coreP ||= import("./font-core.js").then((m) => m.JL_CORE, () => { coreP = null; return null; }));
   const fam = core !== null && !needsKoFont(text, core) ? ['"JL Sans"'] : ['"JL Sans"', '"JL Sans Ko"'];
-  try { await Promise.all(fam.map((f) => document.fonts.load(`700 40px ${f}`, text))); fontKey = text; } catch { /* 못 받으면 기기 글꼴로 그려요 */ }
-  return true;
+  try { await Promise.all(fam.map((f) => document.fonts.load(`700 40px ${f}`, text))); fontKey = text; return true; }
+  catch { return false; } // 못 받으면 기기 글꼴로 그려요. true 를 돌려주면 미리보기가 끝없이 다시 그려져요
 }
 
 export function mountEstimate(root: HTMLElement): Mounted {
@@ -62,7 +62,9 @@ export function mountEstimate(root: HTMLElement): Mounted {
     const date = today();
     return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, type, no: nextNo(date, readDocs().map((d) => d.est.no)), date, valid: "견적일부터 30일", subject: "", me: { ...me }, to: emptyBuyer(), items: [emptyItem()], vat: "add", memo: "" };
   };
-  let est = readEst(readJson(PREF.estDraft)) || fresh("quote");
+  // 열어 보기만 한 빈 문서는 이어 쓰지 않아요 — 며칠 뒤 다시 오면 그날 날짜와 번호로 시작하게
+  const draft = readEst(readJson(PREF.estDraft));
+  let est = draft && estFilled(draft) ? draft : { ...fresh(draft?.type || "quote"), vat: draft?.vat || "add" };
   let gen = 0, busy = false, warned = false, gone = false;
   const err = alertBox(), prog = progress(), out = h("div");
 
@@ -72,7 +74,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
     clearTimeout(draftT);
     if (!writePref(PREF.estDraft, JSON.stringify(est)) && !warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); }
   }
-  const hasContent = () => est.items.some(itemFilled) || !!est.to.name.trim() || !!est.memo.trim() || !!est.subject.trim();
+  const hasContent = () => estFilled(est);
   const savedOne = () => readDocs().find((d) => d.est.id === est.id);
   const isSaved = () => { const s = savedOne(); return !!s && JSON.stringify(s.est) === JSON.stringify(readEst(est)); };
   function store(): boolean {
@@ -157,7 +159,9 @@ export function mountEstimate(root: HTMLElement): Mounted {
       const show = () => (num ? commas(it[k]) : it[k]);
       const inp = h("input", { class: `input${num ? " est-num" : ""}`, type: "text", inputmode: o.mode, maxlength: String(o.max ?? 50), placeholder: o.ph, autocomplete: "off", enterkeyhint: "next" });
       inp.value = show();
-      inp.addEventListener("input", () => { it[k] = num ? num(inp.value) : inp.value; upd(); changed(); });
+      inp.addEventListener("input", () => {
+        if (k === "price" && !it.off && /[-−]/.test(inp.value)) toast("빼는 금액은 ‘할인 줄 넣기’로 적어 주세요");
+        it[k] = num ? num(inp.value) : inp.value; upd(); changed(); });
       if (num) {
         // 쉼표는 칸을 떠날 때 넣어요 — 치는 동안 넣으면 커서가 튀어요
         inp.addEventListener("focus", () => { inp.value = it[k]; inp.select(); });

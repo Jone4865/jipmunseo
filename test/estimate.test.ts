@@ -1,7 +1,7 @@
 // 견적서 · 거래명세서(12-22): 부가세 계산 · 한글 금액 · 쪽 나누기 · 저장한 것 읽기 · 안내 페이지
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import { lineOf, sumOf, koreanNumber, qtyText, priceText, commas, bizNoText, bizNoOk, readEst, readSaved, nextNo, wrapText, layoutEst, emptyItem, emptyBuyer, emptySupplier, PAGE_W, PAGE_H, type Est, type Item, type Op } from "../src/estimate-lib.js";
+import { estFilled, lineOf, sumOf, koreanNumber, qtyText, priceText, commas, bizNoText, bizNoOk, readEst, readSaved, nextNo, wrapText, layoutEst, emptyItem, emptyBuyer, emptySupplier, PAGE_W, PAGE_H, type Est, type Item, type Op } from "../src/estimate-lib.js";
 import { nextToolsFor } from "../src/lib.js";
 
 const item = (o: Partial<Item>): Item => ({ ...emptyItem(), name: "품목", ...o });
@@ -83,6 +83,12 @@ describe("저장", () => {
     expect(readEst(JSON.parse(JSON.stringify(e)))).toEqual(e);
     expect(readSaved("{oops")).toEqual([]); expect(readSaved('[{"est":{}},null,3]')).toEqual([]);
     expect(readEst({ id: "x", items: [{ price: 5 }], vat: "?" })).toMatchObject({ type: "quote", vat: "add", items: [{ price: "", off: false }] });
+  });
+  it("열어 보기만 한 문서는 빈 것으로 봐요(다음에 그날 날짜로 시작)", () => {
+    const blank = est({ to: emptyBuyer(), items: [emptyItem()] });
+    expect(estFilled(blank)).toBe(false);
+    expect(estFilled({ ...blank, to: { ...emptyBuyer(), tel: "02-000-0000" } })).toBe(true);
+    expect(estFilled({ ...blank, items: [item({})] })).toBe(true);
   });
   it("문서번호는 그날의 다음 번호", () => { expect(nextNo("2026-12-22", ["20261222-1", "20261221-2"])).toBe("20261222-2"); });
   it("이어서 쓸 도구", () => { expect(nextToolsFor({ name: "견적서.pdf", type: "application/pdf" }, "estimate")).toEqual(["pdf-merge", "pdf-to-img"]); });

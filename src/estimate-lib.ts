@@ -22,13 +22,15 @@ export const emptySupplier = (): Supplier => ({ ...party(), bank: "" });
 export const emptyBuyer = (): Buyer => ({ ...party(), person: "" });
 export const emptyItem = (off = false): Item => ({ name: off ? "할인" : "", spec: "", qty: "1", price: "", note: "", off });
 export const itemFilled = (it: Item): boolean => !!(it.name.trim() && !it.off) || !!it.price || !!it.spec.trim();
+/** 적은 내용이 있는 문서인지(공급자 정보 · 날짜 · 번호는 저절로 들어가서 세지 않아요) */
+export const estFilled = (e: Est): boolean => e.items.some(itemFilled) || [e.memo, e.subject, ...Object.values(e.to)].some((s) => !!s.trim());
 
 /* ───── 숫자 ───── */
-/** 적은 글자 → 수량 글자(소수 셋째 자리까지, 정수 6자리) */
+/** 적은 글자 → 수량 글자(소수 셋째 자리까지, 정수 8자리) */
 export function qtyText(raw: string): string {
   const m = /^(\d*)(?:\.(\d*))?/.exec(raw.normalize("NFKC").replace(/[^\d.]/g, ""));
   if (!m || (!m[1] && !m[2])) return "";
-  const int = m[1].replace(/^0+(?=\d)/, "").slice(0, 6) || "0";
+  const int = m[1].replace(/^0+(?=\d)/, "").slice(0, 8) || "0";
   const dec = (m[2] || "").slice(0, 3);
   return dec ? `${int}.${dec}` : int;
 }
