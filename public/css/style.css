@@ -137,6 +137,8 @@ kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: 
 footer { border-top: 1px solid var(--line2); padding: 24px 0 44px; color: var(--muted); font-size: 13px; }
 footer p { margin: 4px 0; }
 footer a { color: var(--ink); }
+/* 푸터 글 링크 누르는 영역 44px (QA 12-22 C) */
+footer p:nth-last-child(-n+3) a, footer p:nth-last-child(4) a { display: inline-flex; align-items: center; min-height: 44px; }
 /* <nav> 라서 위의 nav(양 끝 정렬) 규칙을 덮어써요 — 안 그러면 줄마다 칩이 양 끝으로 벌어져요 */
 .other-tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0 0 18px; padding: 0; }
 .other-tools a { text-decoration: none; font-size: 14px; padding: 8px 14px; border: 1.5px solid var(--line2); border-radius: 999px; background: var(--sheet); color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
