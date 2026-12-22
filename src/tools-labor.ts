@@ -11,7 +11,7 @@ import { PREF, readPref, writePref } from "./prefs.js";
 import { PAGE_W, commas, priceText, won } from "./estimate-lib.js";
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
-  layoutLabor, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, nextMonthDay, monthLabel, shortDate, isMinor, breakText,
+  layoutLabor, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, moveMonthDay, monthLabel, shortDate, isMinor, breakText,
   readLabor, readSaved, readBoss, emptyLabor, emptyBoss, emptyOvr, laborFilled, TITLES, DOW, WEEK, CINS, KIND_LABEL, MAX_EXTRA,
   type Deduct, type Extra, type Ins, type Kind, type Labor, type LaborType, type Ovr, type PaySum, type Saved,
 } from "./labor-lib.js";
@@ -58,7 +58,7 @@ export function mountLabor(root: HTMLElement): Mounted {
   }
   /** 계약서의 사람 · 시급 · 시간으로 새 명세서를 써요 */
   const payFrom = (d: Labor): Labor => { const f = fresh("pay"); return { ...structuredClone(d), id: f.id, type: "pay", month: f.month, payDate: f.payDate, days: {}, weeks: {}, ovr: emptyOvr(), memo: "" }; };
-  const nextPay = (d: Labor): Labor => ({ ...structuredClone(d), id: newId(), month: shiftMonth(d.month, 1), payDate: nextMonthDay(d.payDate), days: {}, weeks: {}, ovr: emptyOvr(), cuts: [] }); // 가불금 같은 공제는 그달만
+  const nextPay = (d: Labor, n = 1): Labor => ({ ...structuredClone(d), id: newId(), month: shiftMonth(d.month, n), payDate: moveMonthDay(d.payDate, n), days: {}, weeks: {}, ovr: emptyOvr(), cuts: [] }); // 가불금 같은 공제는 그달만
 
   /* ───── 칸 ───── */
   const syncs: (() => void)[] = [];
@@ -155,7 +155,17 @@ export function mountLabor(root: HTMLElement): Mounted {
 
   /* ───── 한 달 근무 ───── */
   const monthB = h("b", { "aria-live": "polite" });
-  const goMonth = (n: number) => { doc.month = shiftMonth(doc.month, n); opened = ""; renderDays(); changed(); };
+  /** 다른 달로: 저장했거나 그 달에만 드는 것을 적은 문서는 저장해 두고 새 문서로 — 같은 문서의 달만 바꾸면 저장한 지난달 명세서를 덮어써요 */
+  function goMonth(n: number): void {
+    const month = shiftMonth(doc.month, n), was = monthLabel(doc.month), who = doc.w;
+    const own = !!savedOne() || Object.keys(doc.days).length + Object.keys(doc.weeks).length + doc.cuts.length > 0 || Object.values(doc.ovr).some(Boolean);
+    if (own && !leaveCurrent()) return;
+    const had = who.name.trim() ? readDocs().find((x) => x.doc.type === "pay" && x.doc.month === month && x.doc.w.name === who.name && x.doc.w.birth === who.birth) : undefined;
+    if (had) { doc = had.doc; toast(`저장한 ${monthLabel(month)} 명세서를 열었어요`); }
+    else if (own) { doc = nextPay(doc, n); toast(`${was} 명세서는 저장 목록에 있어요`); }
+    else doc.month = month;
+    keepDraft(); fillForm(); changed();
+  }
   const monthRow = h("div", { class: "lb-month" }, h("button", { type: "button", class: "btn sm", "aria-label": "이전 달", onclick: () => goMonth(-1) }, "이전"), monthB, h("button", { type: "button", class: "btn sm", "aria-label": "다음 달", onclick: () => goMonth(1) }, "다음"));
   const daysBox = h("div", { class: "lb-days" });
   let opened = "";

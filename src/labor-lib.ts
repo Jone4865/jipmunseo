@@ -64,10 +64,10 @@ export function shiftMonth(ym: string, n: number): string {
   const m = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5)) - 1 + n;
   return `${Math.floor(m / 12)}-${pad((m % 12) + 1)}`;
 }
-/** 다음 달 같은 날(그 날이 없으면 말일) */
-export function nextMonthDay(iso: string): string {
+/** n달 뒤 같은 날(그 날이 없으면 말일) */
+export function moveMonthDay(iso: string, n = 1): string {
   if (!isDate(iso)) return "";
-  const ym = shiftMonth(iso.slice(0, 7), 1), last = datesOf(ym).length;
+  const ym = shiftMonth(iso.slice(0, 7), n), last = datesOf(ym).length;
   return `${ym}-${pad(Math.min(last, Number(iso.slice(8))))}`;
 }
 export function datesOf(ym: string): string[] {
@@ -165,6 +165,10 @@ export function payOf(d: Labor): PaySum {
   const anyWork = dates.some((iso) => worked(dayOf(d, iso)));
   for (const [key, list] of byWeek) {
     let sum = 0, came = false, full = true, planned = 0;
+    // 연장: 정한 시간을 넘긴 만큼(단시간) · 하루 8시간 · 1주 40시간 — 한 시간이 두 번 세지지 않게 '보통 시간'을 먼저 채우고 나머지만 연장으로
+    const usual = (k: Kind, min: number, plan: number) => Math.min(min, !d.five ? Infinity : Math.min(part && k === "work" ? plan : LAW.dayMax, Math.max(0, (part ? week : LAW.weekMax) - sum)));
+    // 달에 걸친 주: 지난달에 든 날의 시간도 1주 40시간에 세요(지급액에는 넣지 않아요). 지난달에 고친 기록은 이 문서에 없어 정한 시간으로 봐요
+    for (let iso = key; iso < list[0]; iso = addDays(iso, 1)) { const x = dayOf(d, iso); if (x && worked(x) && x.k !== "holiday") sum += usual(x.k, spanOf(x).work, shiftMin(d.sched[dowOf(iso)], d.five)); }
     for (const iso of list) {
       const x = dayOf(d, iso), plan = shiftMin(d.sched[dowOf(iso)], d.five);
       if (d.sched[dowOf(iso)].on) { planned++; if (!x || x.k === "absent") full = false; }
@@ -175,9 +179,7 @@ export function payOf(d: Labor): PaySum {
       if (!t.work) continue;
       came = true; dayCount++; work += t.work; night += t.night;
       if (x.k === "holiday") { hol += d.five ? Math.min(t.work, LAW.dayMax) : t.work; if (d.five) holOver += Math.max(0, t.work - LAW.dayMax); continue; }
-      // 연장: 정한 시간을 넘긴 만큼(단시간) · 하루 8시간 · 1주 40시간 — 한 시간이 두 번 세지지 않게 '보통 시간'을 먼저 채우고 나머지만 연장으로
-      const cap = !d.five ? Infinity : Math.min(part && x.k === "work" ? plan : LAW.dayMax, Math.max(0, (part ? week : LAW.weekMax) - sum));
-      const n = Math.min(t.work, cap);
+      const n = usual(x.k, t.work, plan);
       normal += n; sum += n; over += t.work - n;
     }
     // 주휴는 주휴일이 든 달의 명세서에 넣어요

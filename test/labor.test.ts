@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import {
-  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, careRatio, isMinor, shiftMonth, nextMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, layoutContract, layoutPay,
+  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, careRatio, isMinor, shiftMonth, moveMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, layoutContract, layoutPay,
   type Labor, type Shift,
 } from "../src/labor-lib.js";
 import { RATES, PENSION_BOUNDS, ratesOf } from "../src/labor-rates.js";
@@ -32,7 +32,7 @@ describe("시간", () => {
   });
   it("달 넘기기 · 월요일 · 나이", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01"); expect(shiftMonth("2026-01", -1)).toBe("2025-12");
-    expect(nextMonthDay("2027-01-31")).toBe("2027-02-28"); expect(nextMonthDay("")).toBe("");
+    expect(moveMonthDay("2027-01-31")).toBe("2027-02-28"); expect(moveMonthDay("")).toBe("");
     expect(mondayOf("2026-12-06")).toBe("2026-11-30"); expect(datesOf("2028-02")).toHaveLength(29);
     expect(isMinor("2008-12-22", "2026-12-21")).toBe(true); expect(isMinor("2008-12-22", "2026-12-22")).toBe(false);
   });
@@ -79,6 +79,11 @@ describe("가산", () => {
   it("하루 8시간 · 1주 40시간을 넘는 시간은 한 번만 세요", () => {
     const s = payOf(mk({ ...week5("09:00", "19:00", "60"), 6: sh("09:00", "13:00") }, { five: true, start: "2026-12-07", end: "2026-12-13" }));
     expect(s.work).toBe(49 * 60); expect(s.over).toBe(9 * 60); // 하루 1시간씩 5 + 토요일 4
+  });
+  it("달에 걸친 주는 지난달에 든 날도 1주 40시간에 세요(돈은 이 달 몫만)", () => {
+    const d = mk(week5("09:00", "18:00", "60"), { five: true, days: { "2026-12-05": { k: "work", s: "09:00", e: "17:00", b: "0" } } });
+    expect(payOf(d).over).toBe(480); expect(line(d, "base")).toBe(23 * 8 * 10320); // 11.30(월) 8시간 + 12.1~4 32시간 = 40
+    expect(payOf({ ...d, start: "2026-12-01" }).over).toBe(0); expect(payOf({ ...d, five: false }).over).toBe(0);
   });
   it("휴일근로 8시간까지 1.5, 넘으면 2배. 야간 0.5 는 따로", () => {
     const d = mk(week5("10:00", "14:00"), { five: true, days: { "2026-12-06": { k: "holiday", s: "13:00", e: "23:00", b: "0" } } });
