@@ -97,3 +97,15 @@ describe("서비스 QA 2차(2026-12-22)", () => {
     expect(src).toMatch(/isHwpName\(file\.name\) \? MSG\.hwpUnknown : MSG\.notHwp/);
   });
 });
+
+// 키보드 점검 12-22: 파일 넣는 곳
+describe("파일 넣는 곳을 키보드로", () => {
+  it("포커스 고리가 점선과 다르게 보여요(.drop 보다 뒤에 있어야 이겨요)", () => {
+    const css = read("public/css/style.css");
+    expect(css.indexOf(".drop:focus-visible { outline: 4px solid #fff;")).toBeGreaterThan(css.indexOf(".drop { position: relative;"));
+  });
+  it("파일이 늘면 개수를 읽어 주고, 이름도 보이는 글과 같아요", () => {
+    expect(read("src/ui.ts")).toMatch(/el\.setAttribute\("aria-label", name\);\s*if \(count > had\) say\(/);
+    expect(read("src/tools-img.ts").match(/dz\.setCompact\(n > 0, "사진 더 넣기", n\)/g)?.length).toBe(3);
+  });
+});

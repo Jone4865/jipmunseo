@@ -94,7 +94,7 @@ export function mountMerge(root: HTMLElement): Mounted {
 
   function render() {
     panel.hidden = !files.length;
-    dz.setCompact(files.length > 0, "PDF 더 넣기");
+    dz.setCompact(files.length > 0, "PDF 더 넣기", files.length);
     listEl.replaceChildren(...files.map((f, i) => h("li", { class: "fitem", draggable: "true", dataset: { k: "m" + f.id } },
       h("span", { class: "handle", html: ICONS.grip, title: "끌어서 순서 바꾸기" }),
       h("span", { class: "fnum" }, i + 1),

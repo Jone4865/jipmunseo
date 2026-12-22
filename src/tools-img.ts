@@ -107,7 +107,7 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
   list.onChange = () => {
     const n = list.items.length, ok = list.items.filter(isDecoded).length;
     panel.hidden = !n;
-    dz.setCompact(n > 0, "사진 더 넣기");
+    dz.setCompact(n > 0, "사진 더 넣기", n);
     count.textContent = `${n}장`;
     sortBtn.hidden = n < 2;
     const busy = list.items.some((x) => !x.w && !x.error);
@@ -221,7 +221,7 @@ export function mountCompress(root: HTMLElement): Mounted {
   list.onChange = () => {
     const n = list.items.length, ok = list.items.filter(isDecoded).length;
     panel.hidden = !n;
-    dz.setCompact(n > 0, "사진 더 넣기");
+    dz.setCompact(n > 0, "사진 더 넣기", n);
     count.textContent = `${n}장 · ${formatSize(list.items.reduce((a, x) => a + x.file.size, 0))}`;
     const busy = list.items.some((x) => !x.w && !x.error);
     go.disabled = !ok || busy;
@@ -363,7 +363,7 @@ export function mountExif(root: HTMLElement): Mounted {
   list.onChange = () => {
     const n = list.items.length;
     panel.hidden = !n;
-    dz.setCompact(n > 0, "사진 더 넣기");
+    dz.setCompact(n > 0, "사진 더 넣기", n);
     const busy = list.items.some((x) => (!x.w && !x.error) || (!x.meta && !x.error));
     const ok = list.items.filter(isDecoded).length;
     go.disabled = !ok || busy;

@@ -226,7 +226,7 @@ export function toast(msg: string): void {
 
 /* ───── 드롭존 ───── */
 // accept: input accept 문자열, filter(file) → true 면 받음. compact 는 파일이 들어온 뒤 작게.
-export type Dropzone = HTMLDivElement & { setCompact(on: boolean, label?: string): void };
+export type Dropzone = HTMLDivElement & { setCompact(on: boolean, label?: string, count?: number): void };
 /**
  * 손가락 화면(휴대폰·태블릿)에서는 끌어다 놓을 곳도, 붙여넣을 키도 없어서 '…을 끌어다 놓으세요 / 또는 눌러서 고르기'가 할 일을 가렸어요
  * → '…을 골라 주세요'로 바꾸고 '눌러서 고르기'·'붙여넣기도 돼요'는 빼요. 마우스 화면은 그대로예요.
@@ -262,9 +262,14 @@ export function dropzone({ accept, multiple = true, title: title0, sub: sub0, on
     const fs = [...(e.dataTransfer as DataTransfer).files];
     if (fs.length) onFiles(multiple ? fs : fs.slice(0, 1));
   });
-  el.setCompact = (on, label) => {
+  let had = 0;
+  el.setCompact = (on, label, count = 0) => {
     el.classList.toggle("compact", on);
-    (el.querySelector(".drop-title") as HTMLElement).textContent = on ? (label || "파일 더 넣기") : title;
+    const name = on ? (label || "파일 더 넣기") : title;
+    (el.querySelector(".drop-title") as HTMLElement).textContent = name;
+    el.setAttribute("aria-label", name);
+    if (count > had) say(`넣은 파일 ${count}개`);
+    had = count;
   };
   return el;
 }
