@@ -187,7 +187,7 @@ export function toolsForFiles(files: readonly { name?: string; type?: string }[]
   if (files.every((f) => /\.hwpx?$/i.test(String(f.name || "")))) return files.length === 1 ? ["hwp-view"] : [];
   const kinds = new Set(files.map((f) => kindOf(f)));
   const one = files.length === 1;
-  if (kinds.size === 1 && kinds.has("pdf")) return one ? ["pdf-compress", "pdf-split", "pdf-organize", "id-mask"] : ["pdf-merge"];
+  if (kinds.size === 1 && kinds.has("pdf")) return one ? ["pdf-compress", "pdf-split", "pdf-organize", "id-mask", "pdf-to-img"] : ["pdf-merge"];
   if ([...kinds].every((k) => k === "image" || k === "heic")) return one ? ["img-compress", "img-to-pdf", "id-mask", "bg-remove", "exif-clean"] : ["img-to-pdf", "img-compress", "exif-clean"];
   return [];
 }
@@ -355,7 +355,13 @@ export function nextToolsFor(file: { name?: string; type?: string }, current: st
   const k = kindOf(file);
   const ids = k === "pdf" ? ["pdf-compress", "pdf-merge", "id-mask"]
     : k === "image" ? ["img-compress", "img-to-pdf", "id-mask"] : [];
-  return ids.filter((id) => id !== current);
+  // PDF → 이미지로 만든 JPG 를 다시 PDF 로 묶을 일은 없어요
+  return ids.filter((id) => id !== current && !(current === "pdf-to-img" && id === "img-to-pdf"));
+}
+/** PDF → 이미지의 파일 이름: 쪽 번호 자릿수를 맞춰요(파일 앱에서 1, 10, 2 로 섞이지 않게). pages 는 0부터 */
+export function pageImageNames(original: string, pages: readonly number[], total: number): string[] {
+  const pad = String(total).length;
+  return pages.map((p) => outName(original, total === 1 ? "이미지" : `${String(p + 1).padStart(pad, "0")}쪽`, "jpg"));
 }
 /**
  * 아래에 붙은 '내보내기'를 눌렀을 때(버그 찾기 12차): 칸이 열려 있어도 화면 아래 밖이면 닫지 않고 그 칸을 보여 줘요.

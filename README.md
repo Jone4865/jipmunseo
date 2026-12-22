@@ -20,6 +20,7 @@ https://jipmunseo.pages.dev (Cloudflare Pages · 예전 `*.vercel.app` 주소는
 | `#pdf-merge` · `#pdf-split` · `#pdf-organize` | 합치기 / 나누기·쪽 빼기 / 회전·순서 | `src/tools-pdf.ts` → `src/pdf-worker.ts` |
 | `#pdf-compress` | 용량 줄이기: **사진만 줄이기**(글자·링크 그대로, 안의 JPEG·Flate 사진을 긴 변·화질 기준으로 다시 저장 + 압축 안 된 스트림 Flate) / **쪽을 통째로 이미지로**(PDF.js 로 dpi 맞춰 그려서 JPEG 쪽 PDF) | `src/pdf-shrink.ts`(워커에서 실행, 노드 테스트) |
 | `#id-mask` | 서류 사본 가리기(끌어서 검은 네모, 그림 위에 칠해 저장 → 밑 글자 안 남음) + "OO 제출용 · 날짜 · 다른 용도 사용 금지" 대각선 반복 워터마크. 사진 → JPG·A4 PDF, PDF(10쪽까지) → 이미지 PDF | `src/tools-mask.ts` |
+| `#pdf-to-img` | **PDF → 이미지**(고도화 12-22): 쪽마다 JPG 한 장. 쪽 고르기(썸네일·번호), 선명도 150/200/300dpi, 한 장이면 JPG·여러 장이면 ZIP + 한 장씩, 휴대폰은 공유 시트. 한 번에 만드는 쪽 수는 HWP 내보내기와 같은 한도(`maxExportPages`). iLovePDF·Smallpdf·PDF24 에 다 있고 여기만 없던 도구예요 | `src/tools-pdfimg.ts` |
 | `#img-to-pdf` · `#img-compress` · `#exif-clean` | 이미지 → PDF / 압축·변환 / 정보 지우기 | `src/tools-img.ts` |
 | `#bg-remove` | 배경 지우기 (기기 안 AI, 처음 한 번 모델 약 56MB) | `src/tools-bg.ts` |
 

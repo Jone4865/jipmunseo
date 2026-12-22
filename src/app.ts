@@ -6,6 +6,7 @@ import { mountMerge, mountSplit, mountOrganize, mountPdfCompress } from "./tools
 import { mountImgToPdf, mountCompress, mountExif } from "./tools-img.js";
 import { mountBg } from "./tools-bg.js";
 import { mountMask } from "./tools-mask.js";
+import { mountPdfToImg } from "./tools-pdfimg.js";
 import { art } from "./art.js";
 import { TOOL_INFO, toolGridHtml } from "./tool-list.js";
 import { toolsForFiles, noToolMessage, sayArrows, nextToolsFor, pickNextSource } from "./lib.js";
@@ -38,7 +39,7 @@ export function loadFailBox(online: boolean): HTMLElement {
 const mountHwp = lazyMount(() => import("./tools-hwp.js").then((m) => m.mountHwp));
 const MOUNTS: Record<string, (body: HTMLElement) => Mounted | void> = {
   "hwp-view": mountHwp, "pdf-merge": mountMerge, "pdf-split": mountSplit, "pdf-organize": mountOrganize, "pdf-compress": mountPdfCompress,
-  "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
+  "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
 };
 // 이름·설명은 tool-list.ts 한곳에(첫 화면 HTML 에도 빌드 때 그대로 들어가요)
 const TOOLS: Tool[] = TOOL_INFO.map((t) => ({ ...t, mount: MOUNTS[t.id] }));

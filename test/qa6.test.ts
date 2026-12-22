@@ -26,7 +26,7 @@ describe("목록 단추를 누른 뒤 화면 읽기에 들려줄 말", () => {
 });
 
 describe("첫 화면 도구 칸을 HTML 에 미리 넣기(느린 망)", () => {
-  it("열 개 도구가 모두 들어가고 화살표는 그림 + 화면 읽기용 '→'", () => {
+  it("도구가 모두 들어가고 화살표는 그림 + 화면 읽기용 '→'", () => {
     const html = toolGridHtml();
     expect(html.match(/class="tool-item"/g)).toHaveLength(TOOL_INFO.length);
     for (const t of TOOL_INFO) expect(html).toContain(`href="#${t.id}"`);

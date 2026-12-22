@@ -58,6 +58,16 @@ export const ART: Record<string, string> = {
     <path ${S} d="M102 16 l0 9 l9 0"/>
     <path ${A} d="M85 50 h23 v12 h-23 z"/>
     <path d="M88 60 v-8 h3 q3 0 3 3 t-3 3 h-3 M97 52 v8 h2 q4 0 4 -4 t-4 -4 h-2 M106 60 v-8 h4 M106 56 h3" stroke-width="1.6"/>`,
+  // 서류에서 나온 사진 = PDF → 이미지
+  "pdf-to-img": `
+    <path ${S} d="M14 10 h32 l10 10 v50 h-42 z" fill="#fffdf7"/>
+    <path ${S} d="M46 10 v10 h10"/>
+    <path ${S} d="M22 32 h22 M22 41 h16 M22 50 h20" stroke-opacity=".5"/>
+    <path ${S} d="M60 24 q14 -8 22 6 M84 20 l-1 11 l-10 -3" stroke="var(--acc, #2563eb)"/>
+    <path ${S} d="M58 40 h50 v40 h-50 z" fill="#fffdf7"/>
+    <path ${A} d="M62 76 L78 56 L88 67 L94 60 L104 76 Z"/>
+    <path ${S} d="M62 76 L78 56 L88 67 L94 60 L104 76"/>
+    <circle ${S} cx="95" cy="50" r="4"/>`,
   // 프레스 = 압축
   "img-compress": `
     <path ${S} d="M20 82 L100 82 M24 82 L24 16 M96 82 L96 16 M18 16 L102 16"/>
