@@ -400,6 +400,14 @@ export function needsKoFont(text: string, core: string): boolean {
 export function pdfToolFailMessage(online: boolean): string {
   return online ? "PDF 처리 도구를 불러오지 못했어요. 새로고침 후 다시 해 주세요." : "PDF 도구를 받지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.";
 }
+/**
+ * 배경 지우기 모델을 받다가 난 실패인지(인터넷 끊김 · 중간에 끊긴 조각 · 받는 곳이 목록을 못 줌). 서비스 QA 12-22:
+ * 받는 곳이 404·5xx 를 주면 'Resource metadata not found…'라는 영어가 그대로 보였고, 이런 실패는 라이브러리가 기억해 둬서
+ * 다시 눌러도 요청 없이 같은 실패만 돌려줬어요(tools-bg.ts bgRetry 가 이걸 보고 다음 시도의 설정을 바꿔요)
+ */
+export function bgModelFetchFailed(message: string): boolean {
+  return /fetch|network|Failed to|Resource .*not found/i.test(message);
+}
 /** 합치기 단추: 도구를 받지 못한 파일이 있으면 쪽수부터 다시 세요(파일 탓이 아니라서 '열리는 PDF를…'이라고 하지 않아요) */
 export function mergeRetryLabel(toolFailed: number): string | null {
   return toolFailed ? "다시 해 보기" : null;

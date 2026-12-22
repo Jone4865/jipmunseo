@@ -59,6 +59,8 @@ export interface BgRemovalModule {
   removeBackground(image: Blob, config: {
     publicPath: string; model: string; device: "cpu" | "gpu";
     output: { format: string };
+    /** 라이브러리에 없는 키(버려져요). 설정 글자열을 바꿔 기억해 둔 실패를 건너뛰려고 넣어요 — tools-bg.ts bgRetry */
+    retry?: number;
     progress: (key: string, current: number, total: number) => void;
   }): Promise<Blob>;
 }
