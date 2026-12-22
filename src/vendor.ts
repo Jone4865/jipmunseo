@@ -22,6 +22,8 @@ export interface PdfjsPage {
 export interface PdfjsDocument {
   numPages: number;
   getPage(n: number): Promise<PdfjsPage>;
+  /** 암호화된 PDF 의 허용 목록. 잠기지 않은 PDF 는 null */
+  getPermissions(): Promise<number[] | null>;
   destroy?(): Promise<void>;
 }
 export interface PdfjsModule {

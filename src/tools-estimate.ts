@@ -9,7 +9,7 @@ import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
 import { draftSlot, rescued, watchDraft } from "./draft.js";
-import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, type Est, type EstType, type Item, type Saved, type VatMode } from "./estimate-lib.js";
+import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, tooLong, INT_MAX, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, type Est, type EstType, type Item, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
 const today = (): string => kstDateLabel().replace(/\./g, "-");
@@ -132,6 +132,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
   function add(off: boolean): void {
     if (est.items.length >= MAX_ITEMS) return;
     est.items.push(emptyItem(off)); renderItems(); changed();
+    if (est.items.length >= MAX_ITEMS) toast(`품목은 ${MAX_ITEMS}줄까지 적을 수 있어요`);
     list.lastElementChild?.querySelectorAll<HTMLInputElement>("input")[off ? 2 : 0].focus();
   }
   function itemRow(it: Item, i: number): HTMLElement {
@@ -143,7 +144,8 @@ export function mountEstimate(root: HTMLElement): Mounted {
       const inp = h("input", { class: `input${num ? " est-num" : ""}`, type: "text", inputmode: o.mode, maxlength: String(o.max ?? 50), placeholder: o.ph, autocomplete: "off", enterkeyhint: "next" });
       inp.value = show();
       inp.addEventListener("input", () => {
-        if (k === "price" && !it.off && /[-−]/.test(inp.value)) toast("빼는 금액은 ‘할인 줄 넣기’로 적어 주세요");
+        if (num && !it.off && /[-−]/.test(inp.value)) toast("빼는 금액은 ‘할인 줄 넣기’로 적어 주세요");
+        if ((k === "qty" || k === "price") && tooLong(inp.value, k)) { inp.value = it[k]; toast(`${k === "qty" ? "수량은" : "금액은"} ${INT_MAX[k]}자리까지 적을 수 있어요`); return; }
         it[k] = num ? num(inp.value) : inp.value; upd(); changed(); });
       if (num) {
         // 쉼표는 칸을 떠날 때 넣어요 — 치는 동안 넣으면 커서가 튀어요

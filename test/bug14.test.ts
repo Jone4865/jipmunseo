@@ -57,8 +57,8 @@ describe("PDF 도구를 받지 못했을 때(인터넷 끊김)", () => {
     expect(merge).toMatch(/if \(e instanceof PdfToolError\) \{ it\.toolFail = true;[^}]*\} else it\.error = errMsg\(e\);/);
     expect(merge).toMatch(/const bad = files\.filter\(\(f\) => f\.error\)\.length;/);
     expect(merge).toMatch(/addEventListener\("online", onOnline\)/);
-    expect(merge).toMatch(/unmount: \(\) => removeEventListener\("online", onOnline\)/);
-    expect(read("src/ui.ts")).toMatch(/p\.reject\(new PdfToolError\(msg\)\)/);
+    expect(merge).toMatch(/unmount: \(\) => \{ job\.stop\(\); removeEventListener\("online", onOnline\); \}/);
+    expect(read("src/ui.ts")).toMatch(/: new PdfToolError\(msg\)\);/);
   });
 });
 

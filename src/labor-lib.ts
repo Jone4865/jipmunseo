@@ -1,7 +1,7 @@
 // 근로계약서 · 임금명세서의 계산 · 저장한 것 읽기 · 쪽 배치(DOM 없음 — test/labor.test.ts 가 봐요). 화면은 tools-labor.ts, 법정 값은 labor-rates.ts.
 // 시간은 모두 분(정수)으로 세고, 금액은 항목마다 시간을 다 더한 뒤 한 번만 원 단위로 맞춰요(명세서의 계산식과 금액이 어긋나지 않게).
 import { LAW, BIZ_TAX, LOCAL_TAX, RATES, ratesOf, pensionBounds } from "./labor-rates.js";
-import { PAGE_W, PAGE_H, commas, won, wrapText, dateLabel, priceText, type Measure, type Op } from "./estimate-lib.js";
+import { PAGE_W, PAGE_H, commas, won, wrapText, ellipsis, dateLabel, priceText, type Measure, type Op } from "./estimate-lib.js";
 
 export type LaborType = "contract" | "pay";
 export const TITLES: Record<LaborType, string> = { contract: "근로계약서", pay: "임금명세서" };
@@ -285,14 +285,14 @@ function pen(measure: Measure, title: string) {
       if (!s) return;
       const inner = w - 10;
       while (size > 6 && measure(s, size, !!o.bold) > inner) size -= 0.5;
-      if (measure(s, size, !!o.bold) > inner) { while (s && measure(s + "…", size, !!o.bold) > inner) s = s.slice(0, -1); s += "…"; }
+      if (measure(s, size, !!o.bold) > inner) s = ellipsis(s, (t) => measure(t, size, !!o.bold) <= inner);
       p.text(s, o.align === "center" ? x + w / 2 : o.align === "right" ? x + w - 5 : x + 5, y + h / 2, size, o);
     },
     /** 남은 자리가 h 보다 작으면 다음 쪽으로. 넘어갔으면 true */
     room(h: number): boolean {
       if (p.y + h <= BOTTOM) return false;
       ops = []; pages.push(ops); p.y = M;
-      p.text(title, M, p.y + 4, 9, { color: SUB }); p.y += 16;
+      p.cell(title, M - 5, p.y - 6, W + 10, 20, 9, { color: SUB }); p.y += 16; // 이름이 길면 줄여요
       return true;
     },
     head(s: string) { p.room(60); p.text(s, M, p.y + 6, 11, { bold: true, color: HEAD }); p.y += 18; },
@@ -338,11 +338,15 @@ export function layoutContract(d: Labor, measure: Measure): Op[][] {
   p.y += 3; p.line(M, p.y, M + W, p.y, 1, HEAD);
   let n = 0;
   const row = (label: string, lines: string[]) => {
-    const ls = lines.flatMap((s) => (s ? p.wrap(s, W - LAB - 14, S) : [])), h = Math.max(1, ls.length) * LH + 9;
-    if (p.room(h)) p.line(M, p.y, M + W, p.y, 1, HEAD);
-    p.box(M, p.y, LAB, h); p.cell(`${++n}. ${label}`, M, p.y, LAB, h, S, { bold: true });
-    ls.forEach((s, i) => p.text(s, M + LAB + 8, p.y + 4.5 + LH * (i + 0.5), S));
-    p.y += h; p.line(M, p.y, M + W, p.y);
+    const all = lines.flatMap((s) => (s ? p.wrap(s, W - LAB - 14, S) : [])), PAGE_LINES = Math.floor((BOTTOM - M - 16 - 9) / LH), name = `${++n}. ${label}`;
+    // 한 쪽보다 긴 칸은 쪽을 나눠 이어 써요 — 예전에는 '그 밖의 사항'이 55줄쯤을 넘으면 나머지가 쪽 밖으로 나가 PDF 에 없었어요
+    do {
+      const left = Math.floor((BOTTOM - p.y - 9) / LH), ls = all.splice(0, all.length > PAGE_LINES ? (left < 5 ? PAGE_LINES : left) : all.length), h = Math.max(1, ls.length) * LH + 9;
+      if (p.room(h)) p.line(M, p.y, M + W, p.y, 1, HEAD);
+      p.box(M, p.y, LAB, h); p.cell(name, M, p.y, LAB, h, S, { bold: true });
+      ls.forEach((s, i) => p.text(s, M + LAB + 8, p.y + 4.5 + LH * (i + 0.5), S));
+      p.y += h; p.line(M, p.y, M + W, p.y);
+    } while (all.length);
   };
   const week = weekMin(d), rest = restMin(week), minor = isMinor(d.w.birth, d.start || d.sign);
   row("계약 기간", [d.start ? `${dateLabel(d.start)}부터 ${d.end ? `${dateLabel(d.end)}까지` : "(끝나는 날을 정하지 않음)"}` : ""]);

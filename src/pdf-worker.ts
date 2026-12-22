@@ -1,6 +1,6 @@
 // PDF 작업 전용 워커 (module worker). 화면이 멈추지 않게 무거운 일은 여기서 해요.
 import { PDFDocument, degrees, PDFName, PDFNumber, PDFArray, PDFDict, PDFStream, PDFRawStream, PDFRef } from "vendor:pdf-lib";
-import { layoutImage, type PageSize } from "./lib.js";
+import { layoutImage, formatSize, PDF_LOCKED, type PageSize } from "./lib.js";
 import { shrinkPdf, type ShrinkCodec, type ShrinkStats } from "./pdf-shrink.js";
 import type { PdfLibDocument, PdfLibPage } from "./vendor.js";
 
@@ -16,7 +16,7 @@ async function load(buf: ArrayBuffer): Promise<PdfLibDocument> {
     return d;
   } catch (e) {
     const msg = String(e && (e as Error).message || e);
-    if (/encrypt/i.test(msg)) throw new Error("암호가 걸린 PDF예요. 암호를 푼 뒤 다시 넣어 주세요.");
+    if (/encrypt/i.test(msg)) throw new Error(PDF_LOCKED);
     throw new Error("PDF를 읽지 못했어요. 파일이 깨졌거나 PDF가 아닐 수 있어요.");
   }
 }
@@ -97,13 +97,18 @@ const ops = {
     return { bytes: await save(out) };
   },
 
-  async split({ buf, groups }: { buf: ArrayBuffer; groups: number[][] }, progress: Progress) {
+  /** max: 나눈 파일을 모두 더한 크기의 한도. 쪽마다 같은 큰 사진이 들어 있으면 4MB PDF 300쪽이 1GB 가 돼요 */
+  async split({ buf, groups, max }: { buf: ArrayBuffer; groups: number[][]; max: number }, progress: Progress) {
     const src = await load(buf);
     const files: Bytes[] = [];
+    let total = 0;
     for (let i = 0; i < groups.length; i++) {
       const out = await fresh();
       (await out.copyPages(src, groups[i])).forEach((p) => out.addPage(p));
-      files.push(await save(out));
+      const bytes = await save(out);
+      total += bytes.byteLength;
+      if (total > max) throw new Error(`나눈 파일이 모두 ${formatSize(max)}를 넘어서 이 기기에서 한꺼번에 만들 수 없어요. ‘범위로 나누기’로 몇 쪽씩 나눠서 해 주세요.`);
+      files.push(bytes);
       progress(i + 1, groups.length);
     }
     return { files };

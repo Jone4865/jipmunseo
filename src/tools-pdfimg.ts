@@ -25,7 +25,7 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
   let gen = 0; // 파일을 바꾸거나 도구를 떠나면 올려요 — 진행 중이던 열기·만들기의 결과를 버려요
   let busy = false;
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => { stale(); toast("만들던 것을 취소했어요"); focusIfLost(go); });
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", multiple: false, title: "이미지로 바꿀 PDF 하나를 끌어다 놓으세요", sub: "또는 눌러서 고르기", onFiles: (f) => load(f[0]) });
   const fileLine = h("div", { class: "muted", tabindex: "-1" });
@@ -115,7 +115,7 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
     if (!cur || busy) return;
     err.hide(); out.replaceChildren();
     const g = gen, { file, doc, pages } = cur, list = [...sel].sort((a, b) => a - b), at = dpi;
-    busy = true; update();
+    busy = true; prog.canStop(true); update();
     try {
       const names = pageImageNames(file.name, list, pages);
       const items: { name: string; blob: Blob }[] = [];

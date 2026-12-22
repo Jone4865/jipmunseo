@@ -1,6 +1,6 @@
 // 공통 UI 조각 + 라이브러리 로더
 import { ICONS } from "./icons.js";
-import { formatSize, kindOf, moveItem, zipWriter, uniqueName, rowNews, pdfToolFailMessage } from "./lib.js";
+import { formatSize, kindOf, moveItem, zipWriter, uniqueName, rowNews, pdfToolFailMessage, plainError, PDF_LOCKED } from "./lib.js";
 import { vendorImport, type PdfjsModule, type PdfjsDocument, type HeicToModule, type FflateModule } from "./vendor.js";
 import { holdTaps } from "./tap.js";
 
@@ -260,6 +260,7 @@ export function dropzone({ accept, multiple = true, title: title0, sub: sub0, on
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; el.classList.remove("over");
     const fs = [...(e.dataTransfer as DataTransfer).files];
+    if (!multiple && fs.length > 1) toast("한 번에 하나만 열 수 있어서 첫 파일만 열어요");
     if (fs.length) onFiles(multiple ? fs : fs.slice(0, 1));
   });
   let had = 0;
@@ -276,14 +277,18 @@ export function dropzone({ accept, multiple = true, title: title0, sub: sub0, on
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types || [])].includes("Files");
 
 /* ───── 진행 표시 ───── */
-export function progress() {
+/** onStop 을 주면 옆에 '취소' 단추가 붙어요(만드는 동안만 보여요) */
+export function progress(onStop?: () => void) {
   const fill = h("i");
   const bar = h("div", { class: "bar" }, fill);
   const text = h("div", { class: "ptext" });
   // 화면 읽기: 막대에 이름('진행 상황')과 지금 하는 일(aria-valuetext — '모델 받는 중… 12.3 / 56.1MB')을 붙여요
   const el = h("div", { class: "progress", hidden: true, role: "progressbar", "aria-label": "진행 상황", "aria-valuemin": "0", "aria-valuemax": "100" }, bar, text);
+  const stopBtn = onStop ? h("button", { type: "button", class: "btn sm hwp-cancel", hidden: true, onclick: onStop }, "취소") : null;
   return {
-    el,
+    el: stopBtn ? h("div", { class: "hwp-progress" }, el, stopBtn) : el,
+    /** 취소 단추를 보일지(파일을 여는 동안에는 숨겨요) */
+    canStop(on: boolean) { if (stopBtn) stopBtn.hidden = !on; },
     set(frac?: number | null, msg?: string | null) {
       const was = el.hidden;
       el.hidden = false;
@@ -297,8 +302,32 @@ export function progress() {
      * 일이 끝나면 바로 숨겨요. 예전에는 '완료!'를 0.8초 더 보여 줬는데, 그 사이 결과가 진행 표시 밑에 먼저 나타났다가 숨는 순간
      * 80px 위로 올라가서, 바로 누른 '내려받기'가 빈 곳에 닿았어요(QA 5바퀴)
      */
-    hide() { el.hidden = true; fill.style.width = "0"; },
+    hide() { el.hidden = true; fill.style.width = "0"; if (stopBtn) stopBtn.hidden = true; },
   };
+}
+/**
+ * 만드는 일 하나(극단 입력 12-22). 만드는 동안 파일이나 설정을 바꾸면 그 일은 버려요 — 예전에는 늦게 끝난 앞 파일의 내용이
+ * 새로 연 파일의 이름으로 나왔고('one-줄임.pdf' 안에 앞 PDF), 지운 쪽이 든 채 '4쪽짜리로 저장했어요'라고 했어요.
+ *   const live = job.start(); … await 뒤마다 if (!live()) return; … finally { if (live()) { job.end(); … } }
+ */
+export function makeJob(prog: ReturnType<typeof progress>) {
+  let n = 0, busy = false;
+  return {
+    get busy() { return busy; },
+    start(): () => boolean { const my = ++n; busy = true; prog.canStop(true); return () => my === n; },
+    end(): void { busy = false; prog.hide(); },
+    /** 하던 일을 버려요. 버린 일이 있으면 true */
+    stop(): boolean {
+      if (!busy) return false;
+      n++; busy = false; prog.hide(); stopPdf();
+      return true;
+    },
+  };
+}
+/** 취소 단추: 버리고, 다시 누를 수 있게 돌려놓고, 초점을 만들기 단추로 */
+export function stopByHand(job: { stop(): boolean }, refresh: () => void, go: HTMLElement): void {
+  if (!job.stop()) return;
+  refresh(); toast("만들던 것을 취소했어요"); focusIfLost(go);
 }
 
 /* ───── 알림 ───── */
@@ -306,11 +335,23 @@ export function alertBox() {
   const el = h("div", { class: "alert", hidden: true, role: "alert" });
   return {
     el,
-    show(msg: string, kind = "") { el.className = `alert ${kind}`; el.textContent = msg; el.hidden = false; },
+    show(msg: string, kind = "") {
+      el.className = `alert ${kind}`; el.textContent = msg; el.hidden = false;
+      // 쪽이 많으면 붙어 있는 만들기 단추를 아래쪽에서 누르는데 안내는 맨 위에 떠서, 아무 일도 없는 것처럼 보였어요(300쪽에서 화면 40장 위)
+      // 진행 막대를 보이려고 부드럽게 내려가던 중이면 한 번에 멈추지 않아서(크롬), 보일 때까지 몇 번 더 봐요
+      let left = 4;
+      const reveal = () => {
+        const r = el.getBoundingClientRect();
+        if (!r.height || (r.bottom >= 0 && r.top <= innerHeight)) return;
+        el.scrollIntoView({ block: "center" });
+        if (--left) setTimeout(reveal, 80);
+      };
+      reveal();
+    },
     hide() { el.hidden = true; },
   };
 }
-export const errMsg = (e: unknown): string => (e ? (e as Error).message : "") || String(e || "알 수 없는 문제가 생겼어요.");
+export const errMsg = plainError;
 
 /* ───── 내려받기 ───── */
 export function download(blob: Blob, name: string): void {
@@ -428,11 +469,15 @@ export function filterFiles(files: File[], kinds: string[], maxBytes: number, re
 export class PdfToolError extends Error {}
 interface Pending { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (done: number, total: number) => void }
 let pdfWorker: Worker | null, seq = 0;
+/** 지금 워커가 한 번이라도 답했는지 — 답한 적이 있으면 도구는 받은 것이라, 멈춘 까닭은 대개 메모리예요 */
+let pdfWorkerOk = false;
 const pending = new Map<number, Pending>();
 function worker(): Worker {
   if (pdfWorker) return pdfWorker;
   pdfWorker = new Worker(new URL("./pdf-worker.js", import.meta.url), { type: "module" });
+  pdfWorkerOk = false;
   pdfWorker.onmessage = (ev) => {
+    pdfWorkerOk = true;
     const { id, type } = ev.data;
     const p = pending.get(id);
     if (!p) return;
@@ -441,12 +486,20 @@ function worker(): Worker {
   };
   pdfWorker.onerror = (e) => {
     const msg = pdfToolFailMessage(navigator.onLine !== false);
-    for (const p of pending.values()) p.reject(new PdfToolError(msg));
+    for (const p of pending.values()) p.reject(pdfWorkerOk ? new Error("PDF를 처리하다 멈췄어요. 기기 메모리가 부족할 수 있어요. 파일을 나눠서 다시 해 주세요.") : new PdfToolError(msg));
     pending.clear();
     pdfWorker = null;
     e.preventDefault?.();
   };
   return pdfWorker;
+}
+/** 하던 PDF 작업을 그만둬요: 워커를 버리고(다음 작업 때 새로 만들어요) 기다리던 요청은 실패로 끝내요 */
+export function stopPdf(): void {
+  if (!pdfWorker) return;
+  pdfWorker.terminate(); pdfWorker = null;
+  const waiting = [...pending.values()];
+  pending.clear();
+  for (const p of waiting) p.reject(new Error("작업을 취소했어요."));
 }
 /** 워커 작업 실행. 결과 모양은 작업(op)마다 달라 부르는 쪽에서 T 로 정함 */
 export function runPdf<T = unknown>(op: string, args: unknown, transfer: Transferable[] = [], onProgress?: (done: number, total: number) => void): Promise<T> {
@@ -474,7 +527,7 @@ export async function openPdfjs(buf: ArrayBuffer): Promise<PdfjsDocument> {
       isEvalSupported: false, enableXfa: false,
     }).promise;
   } catch (e) {
-    if (e && (e as Error).name === "PasswordException") throw new Error("암호가 걸린 PDF예요. 암호를 푼 뒤 다시 넣어 주세요.");
+    if (e && (e as Error).name === "PasswordException") throw new Error(PDF_LOCKED);
     throw new Error("PDF를 읽지 못했어요. 파일이 깨졌거나 PDF가 아닐 수 있어요.");
   }
 }
@@ -519,7 +572,13 @@ export function thumbRenderer(doc: PdfjsDocument, width = 220): ThumbRenderer {
         c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
         await page.render({ canvasContext: c.getContext("2d") as CanvasRenderingContext2D, viewport: vp }).promise;
         page.cleanup();
-        box.replaceChildren(c);
+        // 그린 캔버스를 그림으로 바꿔 끼워요 — 수백 쪽을 끝까지 내리면 캔버스 메모리가 쪽마다 쌓여(500쪽 134MB, 휴대폰은 그 4배) 멈출 수 있어요
+        const url = URL.createObjectURL(await canvasToBlob(c, "image/jpeg", 0.85));
+        c.width = c.height = 0;
+        const img = h("img", { src: url, alt: "", draggable: "false" });
+        await img.decode().catch(() => {});
+        URL.revokeObjectURL(url);
+        box.replaceChildren(img);
         box.dispatchEvent(new CustomEvent("rendered"));
       } catch { box.replaceChildren(h("div", { class: "ph" })); }
     }

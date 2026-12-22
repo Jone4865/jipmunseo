@@ -96,13 +96,27 @@ export function baseName(name: unknown): string {
   return b || "파일";
 }
 
-/** 파일 이름에 못 쓰는 글자 정리 */
+/** 파일 이름에 못 쓰는 글자 정리. 맥에서 온 한글 이름은 자모가 풀려 있어서(NFD) 윈도우에서 'ㅅㅡㅋㅐㄴ'처럼 보여요 → 모아 써요(NFC) */
 export function safeName(name: unknown): string {
-  return String(name ?? "")
+  const s = String(name ?? "").normalize("NFC")
     .replace(/[\u0000-\u001f<>:"/\\|?*]+/g, "_")
     .replace(/\s+/g, " ")
-    .replace(/^[.\s]+|[.\s]+$/g, "")
-    .slice(0, 120) || "파일";
+    .replace(/^[.\s]+|[.\s]+$/g, "");
+  return [...s].slice(0, 120).join("") || "파일"; // 이모지가 반으로 잘리지 않게 글자 단위로
+}
+
+/** 암호가 걸렸거나 편집만 잠긴 PDF. 편집만 잠긴 것은 열 때 암호를 묻지 않아서, 까닭을 같이 적어요 */
+export const PDF_LOCKED = "암호가 걸렸거나 편집이 잠긴 PDF예요. 잠금을 푼 뒤 다시 넣어 주세요.";
+/**
+ * 브라우저가 던진 영어 오류를 까닭이 보이는 말로(극단 입력 12-22). 예전에는 'Array buffer allocation failed' 같은 글이 그대로 보였어요.
+ * 우리가 적은 한국어 오류는 그대로 둬요
+ */
+export function plainError(e: unknown): string {
+  const m = (e ? (e as Error).message : "") || String(e || ""), name = String((e as Error | null)?.name ?? "");
+  if (/[가-힣]/.test(m)) return m;
+  if (name === "RangeError" || /allocat|out of memory|invalid (array|typed array) length/i.test(m)) return "기기 메모리가 부족해요. 다른 탭을 닫거나 파일을 나눠서 다시 해 주세요.";
+  if (/^Not(Readable|Found)Error$/.test(name) || /could not be (read|found)/i.test(m)) return "파일을 읽지 못했어요. 옮기거나 지운 파일일 수 있어요. 다시 골라 주세요.";
+  return "처리하지 못했어요. 다시 해 보고, 또 안 되면 다른 파일로 해 주세요.";
 }
 
 /** 결과 파일 이름: outName("보고서.pdf", "합침", "pdf") → "보고서-합침.pdf" */

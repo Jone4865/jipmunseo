@@ -119,7 +119,7 @@ export function mountBg(root: HTMLElement): Mounted {
       prog.set(1, `완료! ${((performance.now() - t0) / 1000).toFixed(1)}초`);
       paint();
     } catch (e) {
-      const m = errMsg(e);
+      const m = String((e as Error | null)?.message || e); // 영어 오류 글로 까닭을 가려서 errMsg 로 바꾸기 전 글을 봐요
       const fetchFailed = bgModelFetchFailed(m);
       if (fetchFailed) bgRetry++;
       if (g !== loadGen) return;

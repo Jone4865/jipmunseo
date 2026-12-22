@@ -32,8 +32,8 @@ test("목록 단추(위로·아래로·빼기·돌리기)는 다시 그린 뒤 �
 
 test("합치기·정리: 목록을 바꾸면 지난 결과를 걷어요", () => {
   const pdf = read("src/tools-pdf.ts");
-  assert.match(pdf, /const relist = \(\) => \{ out\.replaceChildren\(\); render\(\); \};/);
-  assert.match(pdf, /const edit = \(\) => \{ out\.replaceChildren\(\); render\(\); \};/);
+  assert.match(pdf, /const relist = \(\) => \{ job\.stop\(\); out\.replaceChildren\(\); render\(\); \};/);
+  assert.match(pdf, /const edit = \(\) => \{ job\.stop\(\); out\.replaceChildren\(\); render\(\); \};/);
 });
 
 test("나누기: 범위 칸이 틀린 채로는 만들지 않아요", () => {

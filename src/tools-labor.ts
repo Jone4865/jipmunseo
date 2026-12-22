@@ -9,7 +9,7 @@ import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
 import { draftSlot, rescued, watchDraft } from "./draft.js";
-import { PAGE_W, commas, priceText, won } from "./estimate-lib.js";
+import { PAGE_W, commas, priceText, tooLong, INT_MAX, won } from "./estimate-lib.js";
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
   layoutLabor, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, moveMonthDay, monthLabel, shortDate, isMinor, breakText,
@@ -73,7 +73,9 @@ export function mountLabor(root: HTMLElement): Mounted {
   function field(label: string, get: () => string, set: (v: string) => void, o: FieldOpt = {}): HTMLLabelElement {
     const inp = h("input", { class: `input${o.money ? " est-num" : ""}`, type: o.type || "text", placeholder: o.ph, maxlength: String(o.max ?? 60), inputmode: o.money ? "numeric" : o.mode, autocomplete: "off", enterkeyhint: "next" });
     const show = () => (o.money && get() ? commas(get()) : get());
-    inp.addEventListener("input", () => { set(o.money ? priceText(inp.value) : o.fmt ? o.fmt(inp.value) : inp.value); changed(); });
+    inp.addEventListener("input", () => {
+      if (o.money && tooLong(inp.value, "price")) { inp.value = get(); toast(`금액은 ${INT_MAX.price}자리까지 적을 수 있어요`); return; }
+      set(o.money ? priceText(inp.value) : o.fmt ? o.fmt(inp.value) : inp.value); changed(); });
     if (o.money) { inp.addEventListener("focus", () => { inp.value = get(); inp.select(); }); inp.addEventListener("blur", () => { inp.value = show(); }); }
     else inp.addEventListener("change", () => { if (inp.value !== get()) inp.value = get(); });
     syncs.push(() => { inp.value = show(); });

@@ -1,7 +1,7 @@
 // 9. 서류 사본 가리기 · "OO 제출용" 워터마크 — 신분증·통장·등본 사본을 보내기 전에, 이 기기 안에서
 //  - 가릴 곳을 끌어서 검은 네모로 칠해요. 저장할 때 그림 자체에 칠하니 밑의 글자는 결과에 남지 않아요.
 //  - PDF 는 쪽마다 그림으로 그려서 칠하므로 결과도 이미지 PDF 예요(글자 선택 안 됨 = 가린 글자도 못 꺼냄).
-import { h, stickyActions, icon, dropzone, progress, alertBox, errMsg, resultItem, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, openPdfjs, renderPdfPage, focusIfLost, setDisabledKeepingFocus } from "./ui.js";
+import { h, stickyActions, icon, dropzone, progress, alertBox, errMsg, resultItem, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, openPdfjs, renderPdfPage, focusIfLost, setDisabledKeepingFocus, makeJob, stopByHand } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { formatSize, kindOf, outName, normRect, rectAt, watermarkLines, watermarkMetrics, kstDateLabel, mmToPt, needsKoFont, type Rect, type WatermarkSize } from "./lib.js";
 import type { Mounted } from "./app.js";
@@ -30,7 +30,7 @@ export function mountMask(root: HTMLElement): Mounted {
   let drag: { x0: number; y0: number; x1: number; y1: number; id: number } | null = null;
 
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, () => { go2.disabled = false; }, go2)), job = makeJob(prog);
   const out = h("div");
   const dz = dropzone({
     accept: "image/*,.heic,.heif,application/pdf,.pdf", multiple: false,
@@ -142,7 +142,7 @@ export function mountMask(root: HTMLElement): Mounted {
   let raf = 0;
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
   function changed(): void {
-    out.replaceChildren();
+    job.stop(); out.replaceChildren(); go2.disabled = false;
     const n = page()?.masks.length || 0, all = pages.reduce((a, p) => a + p.masks.length, 0);
     count.textContent = pages.length > 1 ? `이 쪽 ${n}곳 · 모두 ${all}곳 가림` : `${n}곳 가림`;
     // 단추가 꺼질 때 거기 있던 초점은 옆 단추(없으면 칠하는 곳)로 — 마지막 '되돌리기'·끝 쪽의 '뒤 쪽'에서 문서 맨 앞으로 빠졌어요.
@@ -215,7 +215,7 @@ export function mountMask(root: HTMLElement): Mounted {
    */
   let loadGen = 0;
   function reset(): void {
-    loadGen++;
+    loadGen++; job.stop();
     for (const p of pages) p.canvas.width = p.canvas.height = 0;
     pages = []; cur = 0; src = null; out.replaceChildren(); err.hide();
     work.hidden = true; dz.hidden = false;
@@ -276,19 +276,22 @@ export function mountMask(root: HTMLElement): Mounted {
   async function run(): Promise<void> {
     if (!src) return;
     err.hide(); out.replaceChildren(); go2.disabled = true;
-    const s = src;
+    const s = src, live = job.start();
     try {
       fontKey = ""; await ensureFont();
       const jpgs: Blob[] = [];
       for (let i = 0; i < pages.length; i++) {
         prog.set(i / pages.length * 0.7, `${i + 1}/${pages.length}쪽 저장하는 중…`);
         jpgs.push(await exportJpeg(pages[i]));
+        if (!live()) return;
       }
       const bytes = await Promise.all(jpgs.map(async (b) => new Uint8Array(await b.arrayBuffer())));
+      if (!live()) return;
       prog.set(0.75, "PDF 만드는 중…");
       const pdf = s.isPdf
         ? await runPdf<{ bytes: Uint8Array<ArrayBuffer> }>("pages", { pages: pages.map((p, i) => ({ bytes: bytes[i], wPt: p.wPt, hPt: p.hPt })) }, bytes.map((b) => b.buffer))
         : await runPdf<{ bytes: Uint8Array<ArrayBuffer> }>("images", { images: [{ bytes: bytes[0], mime: "image/jpeg", w: pages[0].canvas.width, h: pages[0].canvas.height }], pageSize: "a4", marginPt: mmToPt(10) }, [bytes[0].buffer]);
+      if (!live()) return;
       prog.set(1, "완료!");
       const masks = pages.reduce((a, p) => a + p.masks.length, 0);
       const what = [masks ? `${masks}곳 가림` : "가린 곳 없음", wm.on ? `워터마크 “${wmLines()[0]}”` : "워터마크 없음"].join(" · ");
@@ -297,8 +300,8 @@ export function mountMask(root: HTMLElement): Mounted {
       if (!s.isPdf) box.append(resultItem({ name: outName(s.name, "사본", "jpg"), blob: jpgs[0], extra: "사진(JPG)" }));
       box.append(resultItem({ name: outName(s.name, "사본", "pdf"), blob: new Blob([pdf.bytes], { type: "application/pdf" }), extra: s.isPdf ? `${pages.length}쪽 · 이미지 PDF` : "A4 PDF" }));
       out.replaceChildren(box);
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); go2.disabled = false; }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); go2.disabled = false; } }
   }
 
   return {

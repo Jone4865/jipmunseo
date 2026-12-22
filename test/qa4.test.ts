@@ -61,9 +61,9 @@ describe("HWP 보기", () => {
 describe("그 밖에", () => {
   it("나누기: 방법·저장 방식·고른 쪽이 바뀌면 옛 결과를 걷어요", () => {
     const s = read("src/tools-pdf.ts");
-    expect(s).toMatch(/mode = v; out\.replaceChildren\(\); update\(\);/);
-    expect(s).toMatch(/keep = v; out\.replaceChildren\(\); update\(\);/);
-    expect(s).toMatch(/function syncSel\(writeInput: boolean\): void \{\s*out\.replaceChildren\(\);/);
+    expect(s).toMatch(/mode = v; stale\(\); update\(\);/);
+    expect(s).toMatch(/keep = v; stale\(\); update\(\);/);
+    expect(s).toMatch(/function syncSel\(writeInput: boolean\): void \{\s*stale\(\);/);
   });
   it("배경 지우기: 못 지웠으면 '다시 지우기'가 아니라 '다시 해 보기'", () => {
     expect(read("src/tools-bg.ts")).toMatch(/go\.textContent = outBlob \? "다시 지우기" : "다시 해 보기";/);

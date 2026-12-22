@@ -48,7 +48,7 @@ describe("내려받기·ZIP·보내기 두 번 누르기", () => {
 describe("초점이 문서 맨 앞으로 빠지지 않아요", () => {
   it("'다른 PDF·파일·사진'·'모두 지우기'로 작업 칸이 닫히면 파일 넣는 곳으로", () => {
     expect(read("src/tools-pdf.ts").match(/onclick: \(\) => \{ reset\(\); holdTaps\(\); focusIfLost\(dz\); \} \}, "다른 PDF"\)/g)).toHaveLength(3);
-    expect(read("src/tools-pdf.ts")).toMatch(/files = \[\]; out\.replaceChildren\(\); render\(\); holdTaps\(\); focusIfLost\(dz\);/);
+    expect(read("src/tools-pdf.ts")).toMatch(/files = \[\]; relist\(\); holdTaps\(\); focusIfLost\(dz\);/);
     expect(read("src/tools-img.ts").match(/list\.clear\(\); holdTaps\(\); focusIfLost\(dz\);/g)).toHaveLength(3);
     expect(read("src/tools-mask.ts")).toMatch(/reset\(\); holdTaps\(\); focusIfLost\(dz\); \} \}, "다른 파일"/);
     expect(read("src/tools-bg.ts")).toMatch(/reset\(\); holdTaps\(\); focusIfLost\(dz\); \} \}, "다른 사진"/);
@@ -78,14 +78,14 @@ describe("이미지 도구 — 목록·설정을 바꾸면 옛 결과를 걷어�
     expect(s).toMatch(/if \(created\.length\) api\.onEdit\(\);/);
     expect(s).toMatch(/remove\(i: number\) \{[^}]*api\.onEdit\(\); api\.render\(\); \}/);
     expect(s).toMatch(/move\(from: number, to: number\) \{ items = moveItem\(items, from, to\); api\.onEdit\(\); api\.render\(\); \}/);
-    expect(s.match(/list\.onEdit = \(\) => out\.replaceChildren\(\);/g)).toHaveLength(3);
+    expect(s.match(/list\.onEdit = \(\) => stale\(\);/g)).toHaveLength(3);
   });
   it("쪽 크기·여백, 형식·화질·최대 크기를 바꿔도", () => {
     const s = read("src/tools-img.ts");
-    expect(s).toMatch(/\(v\) => \{ pageSize = v; out\.replaceChildren\(\);/);
-    expect(s).toMatch(/\(v\) => \{ margin = v; out\.replaceChildren\(\);/);
-    expect(s).toMatch(/writePref\(PREF\.imgFmt, v\); syncQ\(\); out\.replaceChildren\(\);/);
-    expect(s).toMatch(/qVal\.textContent = `\$\{quality\}%`; out\.replaceChildren\(\);/);
+    expect(s).toMatch(/\(v\) => \{ pageSize = v; stale\(\);/);
+    expect(s).toMatch(/\(v\) => \{ margin = v; stale\(\);/);
+    expect(s).toMatch(/writePref\(PREF\.imgFmt, v\); syncQ\(\); stale\(\);/);
+    expect(s).toMatch(/qVal\.textContent = `\$\{quality\}%`; stale\(\);/);
   });
 });
 

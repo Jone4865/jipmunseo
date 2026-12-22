@@ -1,8 +1,8 @@
 // PDF 도구: 합치기 / 나누기·페이지 빼기 / 회전·순서
-import { h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, PdfToolError, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, openPdfjs, thumbRenderer, makeZip, toast, renderPdfPage, canvasToBlob, focusIfLost, touchFirst } from "./ui.js";
+import { h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, PdfToolError, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, openPdfjs, thumbRenderer, makeZip, toast, renderPdfPage, canvasToBlob, focusIfLost, touchFirst, makeJob, stopByHand } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { PREF, readPref, writePref, pickPref } from "./prefs.js";
-import { formatSize, outName, moveItem, sortByName, isSortedByName, parseRanges, rangesToSet, formatRanges, uniqueNames, baseName, safeName, normRotation, savedPercent, COMPRESS_PRESETS, FIT_STEPS, FIT_TARGETS_MB, fitToSize, mbToBytes, parseTargetMb, targetMbInput, overButLooksUnder, mergeGoLabel, mergeBadNote, mergeRetryLabel, type CompressMode, type CompressLevel, type CompressPreset } from "./lib.js";
+import { PDF_LOCKED, formatSize, outName, moveItem, sortByName, isSortedByName, parseRanges, rangesToSet, formatRanges, uniqueNames, baseName, safeName, normRotation, savedPercent, COMPRESS_PRESETS, FIT_STEPS, FIT_TARGETS_MB, fitToSize, mbToBytes, parseTargetMb, targetMbInput, overButLooksUnder, mergeGoLabel, mergeBadNote, mergeRetryLabel, type CompressMode, type CompressLevel, type CompressPreset } from "./lib.js";
 import type { ShrinkStats } from "./pdf-shrink.js";
 import type { ThumbRenderer } from "./ui.js";
 import type { PdfjsDocument } from "./vendor.js";
@@ -12,6 +12,8 @@ type Bytes = Uint8Array<ArrayBuffer>;
 /** 열어 둔 PDF 하나 */
 interface Opened { file: File; buf: ArrayBuffer; doc: PdfjsDocument; pages: number; renderer: ThumbRenderer }
 const pdfBlob = (bytes: Bytes) => new Blob([bytes], { type: "application/pdf" });
+/** 나눈 파일을 모두 더한 크기의 한도: 휴대폰·태블릿은 메모리가 적어요 */
+const SPLIT_MAX = (): number => (touchFirst() ? 400 : 2048) * 1024 * 1024;
 const sumPages = (list: { pages: number | null }[]) => list.reduce((a, f) => a + (f.pages || 0), 0);
 /**
  * 순서 바꾸기 안내: 손가락 화면에서는 끌어서 옮기기가 기기마다 안 되거나 달라서(QA 3바퀴 제안) 되는 방법(화살표 단추)만 적어요.
@@ -28,14 +30,14 @@ export function mountMerge(root: HTMLElement): Mounted {
   let gen = 0;
   let toolMsg = false; // 알림 칸에 'PDF 도구를 받지 못했어요'가 떠 있어요 — 그 줄이 다 빠지거나 다시 세면 거둬요
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, render, go)), job = makeJob(prog);
   const listEl = h("ol", { class: "flist", "aria-label": "합칠 PDF 순서" });
   // 못 읽은 PDF 는 합칠 때 빠져요(QA 12바퀴). 예전에는 말없이 빠져서 제출 서류 하나가 빠진 채 내려받을 수 있었고,
   // 1개 + 깨진 1개면 목록엔 2개인데 단추는 'PDF를 2개 이상 넣어 주세요'라 어긋났어요
   const badNote = h("p", { class: "hint bad", style: "margin:10px 0 0", hidden: true });
   const summary = h("span", { class: "muted" });
   const go = h("button", { type: "button", class: "btn primary big", disabled: true, onclick: run }, "PDF 합치기");
-  const clearBtn = h("button", { type: "button", class: "btn ghost sm", onclick: () => { gen++; files = []; out.replaceChildren(); render(); holdTaps(); focusIfLost(dz); err.hide(); } }, "모두 지우기");
+  const clearBtn = h("button", { type: "button", class: "btn ghost sm", onclick: () => { gen++; files = []; relist(); holdTaps(); focusIfLost(dz); err.hide(); } }, "모두 지우기");
   // 휴대폰 파일 고르기는 누른 차례대로 넘겨 줘서 '스캔 1~40'이 섞여 들어와요 — 화살표로 맞추려면 수십 번 눌러야 했어요(QA 5바퀴)
   const sortBtn = h("button", { type: "button", class: "btn ghost sm", title: "파일 이름 순서로 놓아요", onclick: () => {
     if (isSortedByName(files, (f) => f.file.name)) { toast("이미 이름 순서예요"); return; }
@@ -50,7 +52,7 @@ export function mountMerge(root: HTMLElement): Mounted {
 
   root.append(dz, err.el, panel, stickyActions(go), prog.el, out);
   /** 순서·파일이 바뀌면 지난 결과는 지금 목록과 달라요 — 예전에는 바꾼 뒤에도 '15쪽짜리 PDF가 만들어졌어요'와 옛 파일 내려받기가 남았어요 */
-  const relist = () => { out.replaceChildren(); render(); };
+  const relist = () => { job.stop(); out.replaceChildren(); render(); };
   sortable(listEl, ".fitem", (a, b) => { files = moveItem(files, a, b); relist(); });
 
   async function add(list: File[]): Promise<void> {
@@ -116,7 +118,7 @@ export function mountMerge(root: HTMLElement): Mounted {
     badNote.textContent = bad ? mergeBadNote(bad, good.length) : "";
     const retry = mergeRetryLabel(files.filter((f) => f.toolFail).length);
     if (toolMsg && !retry) { toolMsg = false; err.hide(); }
-    go.disabled = files.some((f) => f.pages == null && !f.error && !f.toolFail) || (!retry && good.length < 2);
+    go.disabled = job.busy || files.some((f) => f.pages == null && !f.error && !f.toolFail) || (!retry && good.length < 2);
     go.textContent = retry ?? mergeGoLabel(good.length, bad, sumPages(good));
   }
 
@@ -126,20 +128,23 @@ export function mountMerge(root: HTMLElement): Mounted {
     const good = files.filter((f) => f.pages);
     const bad = files.filter((f) => f.error).length;
     go.disabled = true;
+    const live = job.start();
     try {
       prog.set(0, "파일 읽는 중…");
       const bufs = await Promise.all(good.map((f) => f.file.arrayBuffer()));
+      if (!live()) return;
       const { bytes } = await runPdf<{ bytes: Bytes }>("merge", { bufs }, bufs, (d, t) => prog.set(d / t * 0.9, `${d}/${t} 합치는 중…`));
+      if (!live()) return;
       prog.set(1, "완료!");
       const name = outName(good[0].file.name, "합침", "pdf");
       const blob = pdfBlob(bytes);
       out.replaceChildren(h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${sumPages(good)}쪽짜리 PDF가 만들어졌어요`), resultItem({ name, blob, extra: `${good.length}개 파일 합침${bad ? ` · 못 읽은 ${bad}개 제외` : ""}` })));
       out.querySelector<HTMLButtonElement>("button.primary")?.focus();
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); render(); }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); render(); } }
   }
   render();
-  return { unmount: () => removeEventListener("online", onOnline) };
+  return { unmount: () => { job.stop(); removeEventListener("online", onOnline); } };
 }
 
 /* ═════════ PDF 하나를 열어 썸네일 격자 만드는 공통부 ═════════ */
@@ -147,6 +152,8 @@ async function openOne(file: File, prog: ReturnType<typeof progress>) {
   prog.set(null, "PDF 여는 중…");
   const buf = await file.arrayBuffer();
   const doc = await openPdfjs(buf.slice(0));
+  // 편집만 잠긴 PDF 는 보기는 되지만 저장(pdf-lib)이 안 돼요 — 예전에는 쪽을 다 고른 뒤 만들기를 눌러야 알 수 있었어요
+  if (await doc.getPermissions()) { doc.destroy?.(); throw new Error(PDF_LOCKED); }
   return { buf, doc, pages: doc.numPages };
 }
 
@@ -158,7 +165,9 @@ export function mountSplit(root: HTMLElement): Mounted {
   let keep = "keep"; // keep | remove
   let sel = new Set<number>();
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, update, go)), job = makeJob(prog);
+  /** 고른 쪽·방법이 바뀌면 지난 결과도, 만들던 것도 지금 설정과 달라요 */
+  const stale = () => { job.stop(); out.replaceChildren(); };
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", multiple: false, title: "나눌 PDF 하나를 끌어다 놓으세요", sub: "또는 눌러서 고르기", onFiles: (f) => load(f[0]) });
 
@@ -166,8 +175,8 @@ export function mountSplit(root: HTMLElement): Mounted {
     { value: "pick", label: "골라서 빼기" },
     { value: "each", label: "한 쪽씩 나누기" },
     { value: "ranges", label: "범위로 나누기" },
-  ], mode, (v) => { mode = v; out.replaceChildren(); update(); });
-  const keepSeg = seg([{ value: "keep", label: "고른 쪽만 새 PDF로" }, { value: "remove", label: "고른 쪽 지우고 저장" }], keep, (v) => { keep = v; out.replaceChildren(); update(); });
+  ], mode, (v) => { mode = v; stale(); update(); });
+  const keepSeg = seg([{ value: "keep", label: "고른 쪽만 새 PDF로" }, { value: "remove", label: "고른 쪽 지우고 저장" }], keep, (v) => { keep = v; stale(); update(); });
   const rangeIn = h("input", { class: "input", type: "text", inputmode: "text", placeholder: "예) 1-3, 5, 8-10", "aria-label": "페이지 범위", autocomplete: "off" });
   const rangeHint = h("div", { class: "hint" });
   const selInfo = h("span", { class: "muted" });
@@ -188,7 +197,7 @@ export function mountSplit(root: HTMLElement): Mounted {
   root.append(dz, err.el, work, prog.el, out);
 
   rangeIn.addEventListener("input", () => {
-    out.replaceChildren(); // 고른 쪽·범위가 바뀌면 지난 결과는 지금 설정과 달라요(합치기·이미지 도구와 같게)
+    stale(); // 고른 쪽·범위가 바뀌면 지난 결과는 지금 설정과 달라요(합치기·이미지 도구와 같게)
     if (mode === "pick") {
       try { sel = new Set(rangesToSet(parseRanges(rangeIn.value, C().pages))); rangeHint.className = "hint"; syncSel(false); }
       catch (e) { if (rangeIn.value.trim()) { rangeHint.className = "hint bad"; rangeHint.textContent = errMsg(e); update(); } else { sel.clear(); syncSel(false); } }
@@ -198,7 +207,7 @@ export function mountSplit(root: HTMLElement): Mounted {
   let loadGen = 0; // 여는 중에 다른 PDF 를 고르면 늦게 끝난 옛 열기는 버려요(나중에 고른 파일이 이겨요)
   function reset() {
     loadGen++;
-    cur?.renderer.destroy(); cur = null; sel.clear(); out.replaceChildren(); err.hide();
+    cur?.renderer.destroy(); cur = null; sel.clear(); stale(); err.hide();
     work.hidden = true; dz.hidden = false; rangeIn.value = "";
   }
 
@@ -233,7 +242,7 @@ export function mountSplit(root: HTMLElement): Mounted {
 
   /** 고른 쪽이 바뀌면(썸네일·전체 선택·선택 해제·범위 칸) — 방법·저장 방식을 바꿀 때도 옛 결과를 걷어요. 예전에는 '한 쪽씩 나누기'로 바꿔도 '2쪽짜리 PDF가 만들어졌어요'와 그 내려받기가 남았어요 */
   function syncSel(writeInput: boolean): void {
-    out.replaceChildren();
+    stale();
     grid.querySelectorAll<HTMLElement>(".thumb").forEach((c) => { const on = sel.has(Number(c.dataset.i)); c.classList.toggle("sel", on); c.setAttribute("aria-checked", String(on)); });
     if (writeInput) { rangeIn.value = formatRanges([...sel]); rangeHint.className = "hint"; }
     update();
@@ -281,6 +290,7 @@ export function mountSplit(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
+    const live = job.start();
     const base = safeName(baseName(C().file.name));
     try {
       if (mode === "pick") {
@@ -289,6 +299,7 @@ export function mountSplit(root: HTMLElement): Mounted {
         prog.set(null, "새 PDF 만드는 중…");
         const buf = C().buf.slice(0);
         const { bytes } = await runPdf<{ bytes: Bytes }>("pick", { buf, pages }, [buf]);
+        if (!live()) return;
         const name = outName(C().file.name, keep === "keep" ? `${formatRanges(chosen).replace(/\s/g, "")}쪽` : "페이지삭제", "pdf");
         out.replaceChildren(h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${pages.length}쪽짜리 PDF가 만들어졌어요`), resultItem({ name, blob: pdfBlob(bytes) })));
       } else {
@@ -299,10 +310,12 @@ export function mountSplit(root: HTMLElement): Mounted {
           return mode === "each" ? `${base}-${String(a).padStart(pad, "0")}쪽.pdf` : `${base}-${a === b ? a : `${a}-${b}`}쪽.pdf`;
         }));
         const buf = C().buf.slice(0);
-        const { files } = await runPdf<{ files: Bytes[] }>("split", { buf, groups }, [buf], (d, t) => prog.set(d / t * 0.9, `${d}/${t} 나누는 중…`));
+        const { files } = await runPdf<{ files: Bytes[] }>("split", { buf, groups, max: SPLIT_MAX() }, [buf], (d, t) => prog.set(d / t * 0.9, `${d}/${t} 나누는 중…`));
+        if (!live()) return;
         const items = files.map((b, i) => ({ name: names[i], blob: pdfBlob(b) }));
         prog.set(0.95, "ZIP으로 묶는 중…");
         const zip = await makeZip(items);
+        if (!live()) return;
         const zipName = `${base}-나눔.zip`;
         const box = h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `파일 ${items.length}개로 나눴어요`),
           resultItem({ name: zipName, blob: zip, extra: `PDF ${items.length}개 묶음` }));
@@ -312,10 +325,10 @@ export function mountSplit(root: HTMLElement): Mounted {
         out.replaceChildren(box);
       }
       prog.set(1, "완료!");
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); update(); }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); update(); } }
   }
-  return { unmount: () => cur?.renderer.destroy() };
+  return { unmount: () => { job.stop(); cur?.renderer.destroy(); } };
 }
 
 /* ═════════ 3. 회전 · 순서 바꾸기 · 삭제 ═════════ */
@@ -325,7 +338,7 @@ export function mountOrganize(root: HTMLElement): Mounted {
   let items: { idx: number; rot: number }[] = []; // {idx, rot}
   const thumbsByIdx = new Map<number, HTMLElement>(); // idx → tbox element (캔버스 재사용)
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, render, go)), job = makeJob(prog);
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", multiple: false, title: "정리할 PDF 하나를 끌어다 놓으세요", sub: "또는 눌러서 고르기", onFiles: (f) => load(f[0]) });
   const grid = h("div", { class: "thumbs", "aria-label": "페이지 순서" });
@@ -344,12 +357,12 @@ export function mountOrganize(root: HTMLElement): Mounted {
     stickyActions(go));
   root.append(dz, err.el, work, prog.el, out);
   /** 돌리고 옮기고 지우면 지난번에 저장한 결과는 지금 모습과 달라서 걷어요 */
-  const edit = () => { out.replaceChildren(); render(); };
+  const edit = () => { job.stop(); out.replaceChildren(); render(); };
   sortable(grid, ".thumb", (a, b) => { items = moveItem(items, a, b); edit(); }, { horizontal: true });
 
   let loadGen = 0; // 여는 중에 다른 PDF 를 고르면 늦게 끝난 옛 열기는 버려요
   function reset() {
-    loadGen++;
+    loadGen++; job.stop();
     cur?.renderer.destroy(); cur = null; items = []; thumbsByIdx.clear(); out.replaceChildren(); err.hide();
     work.hidden = true; dz.hidden = false;
   }
@@ -418,18 +431,20 @@ export function mountOrganize(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
+    const live = job.start();
     try {
       prog.set(null, "저장하는 중…");
       const buf = C().buf.slice(0);
       const { bytes } = await runPdf<{ bytes: Bytes }>("organize", { buf, items: items.map((x) => ({ idx: x.idx, rot: x.rot })) }, [buf]);
+      if (!live()) return;
       prog.set(1, "완료!");
       out.replaceChildren(h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${items.length}쪽짜리 PDF로 저장했어요`), resultItem({ name: outName(C().file.name, "편집", "pdf"), blob: pdfBlob(bytes) })));
       // 저장 단추를 누른 뒤 쪽 목록을 다시 그려 초점이 페이지 맨 앞으로 빠지지 않게 내려받기로(합치기와 같게)
       out.querySelector<HTMLButtonElement>("button.primary")?.focus();
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); render(); }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); render(); } }
   }
-  return { unmount: () => cur?.renderer.destroy() };
+  return { unmount: () => { job.stop(); cur?.renderer.destroy(); } };
 }
 
 /* ═════════ 4. PDF 용량 줄이기 ═════════ */
@@ -441,7 +456,7 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
   let level: Level = pickPref<Level>(readPref(PREF.pdfLevel), ["light", "normal", "strong", "fit"], "normal");
   let target: number = parseTargetMb(readPref(PREF.pdfTarget)) ?? 5;
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, sync, go)), job = makeJob(prog);
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", multiple: false, title: "줄일 PDF 하나를 끌어다 놓으세요", sub: "또는 눌러서 고르기", onFiles: (f) => load(f[0]) });
   const fileLine = h("div", { class: "muted", tabindex: "-1" }); // 파일을 넣어 파일 넣는 곳이 숨으면 초점을 여기로(focusIfLost)
@@ -486,11 +501,11 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
         ? "여러 정도로 줄여 보고 목표 안에 드는 것 중 가장 선명한 것을 골라요. 사진만 줄여서 안 되면 쪽을 통째로 이미지로 바꿔요."
         : "여러 정도로 줄여 보고 목표 안에 드는 것 중 가장 선명한 것을 골라요.") + already;
     } else levelHint.textContent = presetText(mode, COMPRESS_PRESETS[mode][level]);
-    out.replaceChildren();
+    job.stop(); out.replaceChildren(); go.disabled = false;
   }
   let loadGen = 0; // 여는 중에 다른 PDF 를 고르면 늦게 끝난 옛 열기는 버려요
   function reset() {
-    loadGen++;
+    loadGen++; job.stop();
     cur = null; out.replaceChildren(); err.hide();
     work.hidden = true; dz.hidden = false;
   }
@@ -517,7 +532,7 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
   }
 
   /** 한 번 줄이기. tag 는 진행 표시 앞에 붙는 말('2번째 맞춰 보는 중 · ') */
-  async function shrink(m: CompressMode, p: CompressPreset, tag = ""): Promise<{ bytes: Bytes; stats: ShrinkStats | null }> {
+  async function shrink(m: CompressMode, p: CompressPreset, live: () => boolean, tag = ""): Promise<{ bytes: Bytes; stats: ShrinkStats | null }> {
     if (m === "images") {
       const buf = C().buf.slice(0);
       prog.set(0, `${tag}PDF 안의 사진을 찾는 중…`);
@@ -532,6 +547,7 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
         const r = await renderPdfPage(doc, i, p.dpi);
         const b = await canvasToBlob(r.canvas, "image/jpeg", p.quality);
         r.canvas.width = r.canvas.height = 0;
+        if (!live()) throw new Error("작업을 취소했어요."); // 부른 쪽(run)이 버려요
         pages.push({ bytes: new Uint8Array(await b.arrayBuffer()), wPt: r.wPt, hPt: r.hPt });
       }
     } finally { doc.destroy?.(); }
@@ -541,7 +557,7 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
-    const before = C().file.size;
+    const { file, pages } = C(), before = file.size, live = job.start();
     try {
       let bytes: Bytes, stats: ShrinkStats | null = null, usedMode: CompressMode = mode;
       const notes: string[] = [];
@@ -552,7 +568,7 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
         const limit = mbToBytes(target);
         const smallest: number[] = modes.map(() => Infinity);
         const r = await fitToSize(modes.map((m) => FIT_STEPS[m]), limit, async (p, g, n) => {
-          const res = await shrink(modes[g], p, `${n}번째로 맞춰 보는 중 · `);
+          const res = await shrink(modes[g], p, live, `${n}번째로 맞춰 보는 중 · `);
           smallest[g] = Math.min(smallest[g], res.bytes.byteLength);
           return { size: res.bytes.byteLength, out: res };
         });
@@ -565,8 +581,9 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
         if (r.fits) notes.push(noPhotos ? `${goal}에 들어요.` : `${goal}에 드는 것 중 가장 선명하게 저장했어요(${presetText(usedMode, r.step)}).`);
         else notes.push(`가장 작게 해도 ${formatSize(r.size)}예요.${overButLooksUnder(r.size, limit, 2)} 'PDF 나누기'로 나눠서 보내 보세요.`);
       } else {
-        ({ bytes, stats } = await shrink(mode, COMPRESS_PRESETS[mode][level]));
+        ({ bytes, stats } = await shrink(mode, COMPRESS_PRESETS[mode][level], live));
       }
+      if (!live()) return;
       prog.set(1, "완료!");
       const blob = pdfBlob(bytes);
       const pct = savedPercent(before, blob.size);
@@ -580,9 +597,9 @@ export function mountPdfCompress(root: HTMLElement): Mounted {
         h("h2", {}, icon("ok"), ...arrowed(`${formatSize(before)} → ${formatSize(blob.size)}`),
           h("span", { class: `pill ${pct > 0 ? "good" : pct < 0 ? "bad" : ""}` }, pct > 0 ? `${pct}% 줄었어요` : pct < 0 ? `${-pct}% 커졌어요` : "거의 그대로"), fitPill),
         notes.length ? h("p", { class: "hint", style: "margin:-4px 0 6px" }, notes.join(" ")) : null,
-        resultItem({ name: outName(C().file.name, "줄임", "pdf"), blob, extra: usedMode === "images" ? "글자 그대로" : `${C().pages}쪽 · 이미지 PDF` })));
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); go.disabled = false; }
+        resultItem({ name: outName(file.name, "줄임", "pdf"), blob, extra: usedMode === "images" ? "글자 그대로" : `${pages}쪽 · 이미지 PDF` })));
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); go.disabled = false; } }
   }
   return { unmount: reset };
 }

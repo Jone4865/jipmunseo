@@ -16,7 +16,7 @@ export interface Est {
 export interface Saved { est: Est; at: number }
 
 export const TITLES: Record<EstType, string> = { quote: "견적서", statement: "거래명세서" };
-export const MAX_ITEMS = 100;
+export const MAX_ITEMS = 200;
 const party = (): Party => ({ name: "", bizNo: "", ceo: "", addr: "", biz: "", kind: "", tel: "" });
 export const emptySupplier = (): Supplier => ({ ...party(), bank: "" });
 export const emptyBuyer = (): Buyer => ({ ...party(), person: "" });
@@ -36,6 +36,10 @@ export function qtyText(raw: string): string {
 }
 /** 적은 글자 → 단가 글자(원 단위, 10자리). '12,000원' · 전각 숫자도 받고 소수점 아래는 버려요 */
 export const priceText = (raw: string): string => raw.normalize("NFKC").split(".")[0].replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 10);
+/** 정수 자릿수 한도(수량 · 단가) */
+export const INT_MAX = { qty: 8, price: 10 } as const;
+/** 한도보다 긴 숫자인지. 예전에는 1,000,000,000,000,000 을 적으면 말없이 앞 10자리(1,000,000,000)만 남았어요 → 화면이 앞 값을 두고 알려요 */
+export const tooLong = (raw: string, kind: keyof typeof INT_MAX): boolean => raw.normalize("NFKC").split(".")[0].replace(/\D/g, "").replace(/^0+/, "").length > INT_MAX[kind];
 export const commas = (s: string | number): string => { const [i, d] = String(s).split("."); return i.replace(/\B(?=(\d{3})+$)/g, ",") + (d ? "." + d : ""); };
 export const won = (n: number): string => (n < 0 ? "-" : "") + commas(Math.abs(n));
 /** 사업자등록번호: 숫자 10자리를 000-00-00000 으로. 자리가 모자라면 적은 만큼만 */
@@ -146,6 +150,13 @@ export function wrapText(s: string, width: number, fits: (part: string) => numbe
   return out;
 }
 
+/** 줄임표를 붙여 폭에 맞춰요. 글자(코드포인트) 단위로 빼서 이모지가 반으로 잘리지 않아요 */
+export function ellipsis(s: string, fits: (t: string) => boolean): string {
+  const a = [...s];
+  while (a.length && !fits(a.join("") + "…")) a.pop();
+  return a.join("") + "…";
+}
+
 const M = 36, W = PAGE_W - M * 2, BOTTOM = PAGE_H - 44;
 const INK = "#16181d", SUB = "#5b6270", RULE = "#a9b0bb", HEAD = "#2b3a55", TINT = "#eef1f6";
 const ROW = 21, LINE = 11.5;
@@ -156,20 +167,20 @@ export function layoutEst(e: Est, measure: Measure): Op[][] {
   const text = (s: string, x: number, yy: number, size: number, o: { bold?: boolean; align?: "left" | "center" | "right"; color?: string } = {}) => { if (s) ops.push({ t: "text", s, x, y: yy, size, ...o }); };
   const line = (x1: number, y1: number, x2: number, y2: number, w = 0.6, color = RULE) => ops.push({ t: "line", x1, y1, x2, y2, w, color });
   const box = (x: number, yy: number, w: number, h: number, color: string) => ops.push({ t: "fill", x, y: yy, w, h, color });
-  /** 칸 안에 글: 넘치면 글자를 줄이고, 그래도 넘치면 maxLines 줄로. 마지막엔 줄임표 */
-  function cell(s: string, x: number, yy: number, w: number, h: number, o: { size?: number; bold?: boolean; align?: "left" | "center" | "right"; color?: string; lines?: number } = {}): void {
+  /** 칸 안에 글: 넘치면 글자를 줄이고, 그래도 넘치면 maxLines 줄로(칸이 높으면 한 줄 더). 마지막엔 줄임표. full 은 금액·수량 — 숫자가 잘리면 다른 금액이 되니 끝까지 줄여요 */
+  function cell(s: string, x: number, yy: number, w: number, h: number, o: { size?: number; bold?: boolean; align?: "left" | "center" | "right"; color?: string; lines?: number; full?: boolean } = {}): void {
     if (!s) return;
-    const pad = 5, inner = w - pad * 2, max = o.lines ?? 1, bold = !!o.bold;
+    const pad = 5, inner = w - pad * 2, bold = !!o.bold;
+    let max = o.lines ?? 1;
     let size = o.size ?? 9, ls: string[] = [];
     for (; ; size -= 0.5) {
       ls = wrapText(s, inner, (p) => measure(p, size, bold));
-      if (ls.length <= max || size <= 6) break;
+      if (ls.length <= max || size <= (o.full ? 2.5 : 6)) break;
     }
+    if (ls.length > max && max > 1 && h >= (max + 1) * size * 1.25) max++;
     if (ls.length > max) {
       ls = ls.slice(0, max);
-      let last = ls[max - 1];
-      while (last && measure(last + "…", size, bold) > inner) last = last.slice(0, -1);
-      ls[max - 1] = last + "…";
+      ls[max - 1] = ellipsis(ls[max - 1], (t) => measure(t, size, bold) <= inner);
     }
     const lh = size * 1.25, ax = o.align === "center" ? x + w / 2 : o.align === "right" ? x + w - pad : x + pad;
     ls.forEach((l, i) => text(l, ax, yy + h / 2 + (i - (ls.length - 1) / 2) * lh, size, { bold, align: o.align, color: o.color }));
@@ -230,8 +241,8 @@ export function layoutEst(e: Est, measure: Measure): Op[][] {
   box(M, y, W, 32, TINT);
   line(M, y, M + W, y, 1, HEAD); line(M, y + 32, M + W, y + 32, 1, HEAD);
   cell("합계금액", M, y, 64, 32, { size: 10, bold: true, align: "center" });
-  cell(`일금 ${koreanNumber(sum.total)}원정`, M + 66, y, 270, 32, { size: 11, bold: true, lines: 2 });
-  cell(`₩${won(sum.total)}`, M + 336, y, W - 336 - 66, 32, { size: 13, bold: true, align: "right" });
+  cell(`일금 ${koreanNumber(sum.total)}원정`, M + 66, y, 270, 32, { size: 11, bold: true, lines: 2, full: true });
+  cell(`₩${won(sum.total)}`, M + 336, y, W - 336 - 66, 32, { size: 13, bold: true, align: "right", full: true });
   cell(e.vat === "none" ? "부가세 없음" : "부가세 포함", M + W - 68, y, 68, 32, { size: 8.5, align: "right", color: SUB });
   y += 42;
 
@@ -263,7 +274,7 @@ export function layoutEst(e: Est, measure: Measure): Op[][] {
     const h = Math.max(ROW, Math.max(...Object.values(texts).map((a) => a.length)) * LINE + 9.5);
     if (y + h > BOTTOM) { close(y); nextPage(); head(); }
     for (const [c, ls] of Object.entries(texts)) ls.forEach((s, i) => text(s, xs[Number(c)] + 5, y + h / 2 + (i - (ls.length - 1) / 2) * LINE, S));
-    const num = (c: number, s: string) => cell(s, xs[c], y, cols[c].w, h, { size: S, align: cols[c].align });
+    const num = (c: number, s: string) => cell(s, xs[c], y, cols[c].w, h, { size: S, align: cols[c].align, full: true });
     num(0, String(n + 1)); num(3, it.price || it.qty !== "1" ? commas(it.qty) : ""); num(4, it.price ? (it.off ? "-" : "") + commas(it.price) : "");
     if (it.price) { num(5, won(l.supply)); if (tax) num(6, won(l.tax)); }
     y += h;
@@ -276,8 +287,8 @@ export function layoutEst(e: Est, measure: Measure): Op[][] {
   close(y);
   box(M, y, W, ROW + 2, TINT);
   cell("합계", M, y, xs[5] - M, ROW + 2, { size: 9.5, bold: true, align: "center" });
-  cell(won(sum.supply), xs[5], y, cols[5].w, ROW + 2, { size: S, bold: true, align: "right" });
-  if (tax) cell(won(sum.tax), xs[6], y, cols[6].w, ROW + 2, { size: S, bold: true, align: "right" });
+  cell(won(sum.supply), xs[5], y, cols[5].w, ROW + 2, { size: S, bold: true, align: "right", full: true });
+  if (tax) cell(won(sum.tax), xs[6], y, cols[6].w, ROW + 2, { size: S, bold: true, align: "right", full: true });
   xs.slice(5).forEach((x) => line(x, y, x, y + ROW + 2));
   line(M, y, M, y + ROW + 2); line(M + W, y, M + W, y + ROW + 2);
   line(M, y, M + W, y, 1, HEAD); y += ROW + 2; line(M, y, M + W, y, 1, HEAD);

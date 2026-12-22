@@ -1,5 +1,5 @@
 // 이미지 도구: 이미지→PDF / 압축·변환·크기 / 사진 정보(EXIF) 지우기
-import { type SegOption, h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, canEncode, thumbURL, makeZip, download, toast, once, focusIfLost } from "./ui.js";
+import { type SegOption, h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, canEncode, thumbURL, makeZip, download, toast, once, focusIfLost, makeJob, stopByHand } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { PREF, readPref, writePref, pickPref, intPref, sizePref } from "./prefs.js";
 import { formatSize, outName, moveItem, sortByName, isSortedByName, savedPercent, fitWithin, extFor, kindOf, mmToPt, uniqueNames, formatCoord, fitToSize, imgFitSteps, kbPref, kbInput, overButLooksUnder } from "./lib.js";
@@ -76,6 +76,9 @@ function imageList({ orderable }: { orderable: boolean }) {
   return api;
 }
 
+const SHRUNK_TEXT = "이 기기가 한 번에 다룰 수 있는 크기보다 큰 사진은 해상도가 줄어요. 원래 크기가 필요하면 PC에서 해 주세요.";
+/** 화소가 기기 한도(아이폰 1,600만 · 그 밖 5,000만)를 넘어 줄어든 사진이 있을 때. 예전에는 정보 지우기만 알려 줬어요 */
+const shrunkNote = (n: number) => h("p", { class: "hint" }, `사진 ${n}장은 해상도를 줄여서 만들었어요. ${SHRUNK_TEXT}`);
 const isDecoded = (it: ImgItem) => it.w > 0 && !it.error;
 
 /* ═════════ 4. 이미지 → PDF ═════════ */
@@ -83,8 +86,10 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
   // 쪽 크기·여백은 지난번에 고른 값으로 시작해요(prefs.ts, QA 5바퀴 — 매번 '사진 원본 크기'·'좁게'를 다시 골라야 했어요)
   let pageSize: PageSize = pickPref(readPref(PREF.img2pdfSize), ["a4", "original"] as const, "a4"), margin: string = pickPref(readPref(PREF.img2pdfMargin), ["0", "10", "20"] as const, "0");
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, list.onChange, go)), job = makeJob(prog);
   const out = h("div");
+  /** 사진이나 설정이 바뀌면 지난 결과도, 만들던 것도 지금 모습과 달라요 */
+  const stale = () => { job.stop(); out.replaceChildren(); list.onChange(); };
   const list = imageList({ orderable: true });
   const dz = dropzone({ accept: IMG_ACCEPT, title: "사진을 여기에 끌어다 놓으세요", sub: "JPG · PNG · WebP · HEIC · 눌러서 고르기 · 붙여넣기(Ctrl+V)도 돼요", onFiles: add });
   const go = h("button", { type: "button", class: "btn primary big", onclick: run }, "PDF 만들기");
@@ -98,11 +103,11 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
     h("div", { class: "panel-head" }, h("h2", {}, "쪽 순서"), h("div", { class: "row" }, count, sortBtn, h("button", { type: "button", class: "btn ghost sm", onclick: () => { list.clear(); holdTaps(); focusIfLost(dz); } }, "모두 지우기"))),
     list.el,
     h("div", { class: "opts", style: "margin-top:16px" },
-      h("div", { class: "opt" }, h("span", { class: "lbl" }, "쪽 크기"), seg<PageSize>([{ value: "a4", label: "A4 (가로세로 자동)" }, { value: "original", label: "사진 원본 크기" }], pageSize, (v) => { pageSize = v; out.replaceChildren(); writePref(PREF.img2pdfSize, v); })),
-      h("div", { class: "opt" }, h("span", { class: "lbl" }, "여백"), seg([{ value: "0", label: "없음" }, { value: "10", label: "좁게" }, { value: "20", label: "넓게" }], margin, (v) => { margin = v; out.replaceChildren(); writePref(PREF.img2pdfMargin, v); }))));
+      h("div", { class: "opt" }, h("span", { class: "lbl" }, "쪽 크기"), seg<PageSize>([{ value: "a4", label: "A4 (가로세로 자동)" }, { value: "original", label: "사진 원본 크기" }], pageSize, (v) => { pageSize = v; stale(); writePref(PREF.img2pdfSize, v); })),
+      h("div", { class: "opt" }, h("span", { class: "lbl" }, "여백"), seg([{ value: "0", label: "없음" }, { value: "10", label: "좁게" }, { value: "20", label: "넓게" }], margin, (v) => { margin = v; stale(); writePref(PREF.img2pdfMargin, v); }))));
   root.append(dz, err.el, panel, stickyActions(go), prog.el, out);
   // 사진을 더하거나 빼거나 순서·쪽 크기·여백을 바꾸면 지난 결과는 지금 모습과 달라요 — 예전엔 옛 PDF 내려받기가 그대로 남았어요(합치기와 같게)
-  list.onEdit = () => out.replaceChildren();
+  list.onEdit = () => stale();
 
   list.onChange = () => {
     const n = list.items.length, ok = list.items.filter(isDecoded).length;
@@ -111,7 +116,7 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
     count.textContent = `${n}장`;
     sortBtn.hidden = n < 2;
     const busy = list.items.some((x) => !x.w && !x.error);
-    go.disabled = !ok || busy;
+    go.disabled = job.busy || !ok || busy;
     go.textContent = !n ? "사진을 넣어 주세요" : busy ? "사진 여는 중…" : `${ok}장으로 PDF 만들기`;
   };
   list.onChange();
@@ -124,12 +129,14 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
-    const its = list.items.filter(isDecoded);
+    const its = list.items.filter(isDecoded), live = job.start();
     try {
       const images: { bytes: Uint8Array<ArrayBuffer>; mime: string; w: number; h: number }[] = [];
+      let shrunk = 0;
       for (let i = 0; i < its.length; i++) {
         prog.set(i / its.length * 0.6, `${i + 1}/${its.length} 사진 준비 중…`);
         const img = await decodeImage(its[i].file);
+        if (!live()) { img.close(); return; }
         // 투명한 PNG 는 PNG 로, 나머지는 JPEG(92%)로 넣어요
         const keepPng = its[i].file.type === "image/png";
         const c = drawToCanvas(img, img.width, img.height, keepPng ? null : "#fff");
@@ -137,16 +144,19 @@ export function mountImgToPdf(root: HTMLElement): Mounted {
         const mime = keepPng ? "image/png" : "image/jpeg";
         const b = await canvasToBlob(c, mime, 0.92);
         images.push({ bytes: new Uint8Array(await b.arrayBuffer()), mime, w: c.width, h: c.height });
+        if (c.width < its[i].w) shrunk++;
         c.width = c.height = 0;
+        if (!live()) return;
       }
       const { bytes } = await runPdf<{ bytes: Uint8Array<ArrayBuffer> }>("images", { images, pageSize, marginPt: mmToPt(Number(margin)) }, images.map((x) => x.bytes.buffer), (d, t) => prog.set(0.6 + d / t * 0.35, `${d}/${t} 쪽 만드는 중…`));
+      if (!live()) return;
       prog.set(1, "완료!");
       const name = outName(its[0].file.name, its.length > 1 ? `외${its.length - 1}장` : "", "pdf");
-      out.replaceChildren(h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${its.length}쪽짜리 PDF가 만들어졌어요`), resultItem({ name, blob: new Blob([bytes], { type: "application/pdf" }) })));
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); list.onChange(); }
+      out.replaceChildren(h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${its.length}쪽짜리 PDF가 만들어졌어요`), resultItem({ name, blob: new Blob([bytes], { type: "application/pdf" }) }), shrunk ? shrunkNote(shrunk) : ""));
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); list.onChange(); } }
   }
-  return { onPaste: add, unmount: () => list.clear() };
+  return { onPaste: add, unmount: () => { job.stop(); list.clear(); } };
 }
 
 /* ═════════ 5. 이미지 압축 · 변환 · 크기 조절 ═════════ */
@@ -155,27 +165,29 @@ export function mountCompress(root: HTMLElement): Mounted {
   // 저장 형식·화질·최대 크기는 지난번에 고른 값으로 시작해요(prefs.ts)
   let fmt: string = pickPref(readPref(PREF.imgFmt), IMG_FMTS, "keep"), quality = intPref(readPref(PREF.imgQuality), 10, 100, 80);
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, list.onChange, go)), job = makeJob(prog);
   const out = h("div");
+  /** 사진이나 설정이 바뀌면 지난 결과도, 만들던 것도 지금 모습과 달라요 */
+  const stale = () => { job.stop(); out.replaceChildren(); list.onChange(); };
   const list = imageList({ orderable: false });
   const dz = dropzone({ accept: IMG_ACCEPT, title: "줄일 사진을 여기에 끌어다 놓으세요", sub: "여러 장 한꺼번에 · JPG · PNG · WebP · AVIF · HEIC · 붙여넣기도 돼요", onFiles: add });
   const go = h("button", { type: "button", class: "btn primary big", onclick: run }, "변환하기");
   const qVal = h("b", {}, `${quality}%`);
   const q = h("input", { type: "range", min: "10", max: "100", step: "1", value: String(quality), "aria-label": "화질" });
-  q.addEventListener("input", () => { quality = Number(q.value); qVal.textContent = `${quality}%`; out.replaceChildren(); });
+  q.addEventListener("input", () => { quality = Number(q.value); qVal.textContent = `${quality}%`; stale(); });
   q.addEventListener("change", () => writePref(PREF.imgQuality, String(quality)));
   const maxW = h("input", { class: "input num", type: "number", min: "1", inputmode: "numeric", placeholder: "그대로", "aria-label": "최대 가로(px)", value: sizePref(readPref(PREF.imgMaxW)) });
   const maxH = h("input", { class: "input num", type: "number", min: "1", inputmode: "numeric", placeholder: "그대로", "aria-label": "최대 세로(px)", value: sizePref(readPref(PREF.imgMaxH)) });
   // 칸에 남는 값 = 기억하는 값 = 쓰는 값. 예전에는 '0.5'를 넣으면 기억은 안 하면서 그대로 써서 1×1 그림이 나왔어요(버그 6차)
-  const saveMax = () => { maxW.value = sizePref(maxW.value); maxH.value = sizePref(maxH.value); writePref(PREF.imgMaxW, maxW.value); writePref(PREF.imgMaxH, maxH.value); out.replaceChildren(); };
+  const saveMax = () => { maxW.value = sizePref(maxW.value); maxH.value = sizePref(maxH.value); writePref(PREF.imgMaxW, maxW.value); writePref(PREF.imgMaxH, maxH.value); stale(); };
   maxW.addEventListener("change", saveMax); maxH.addEventListener("change", saveMax);
   // 장마다 용량 한도(벤치마킹 2026-10-22): 원서·지원서 사진 칸의 '200KB 이하'에 맞춰요. 비우면 한도 없음
   const maxKb = h("input", { class: "input num", type: "text", inputmode: "numeric", placeholder: "없음", "aria-label": "장마다 용량 한도(KB)", autocomplete: "off", value: kbPref(readPref(PREF.imgMaxKb)) }) as HTMLInputElement;
   // '200KB'·'1,000'처럼 적어도 읽고, 10~50000 밖이면 끝 값으로 칸에 다시 적어요(예전에는 말없이 비우고 한도 없이 저장했어요, 버그 찾기 9차)
-  const saveKb = () => { maxKb.value = kbInput(maxKb.value); writePref(PREF.imgMaxKb, maxKb.value); out.replaceChildren(); };
+  const saveKb = () => { maxKb.value = kbInput(maxKb.value); writePref(PREF.imgMaxKb, maxKb.value); stale(); };
   maxKb.addEventListener("change", saveKb);
-  maxKb.addEventListener("input", () => out.replaceChildren());
-  maxW.addEventListener("input", () => out.replaceChildren()); maxH.addEventListener("input", () => out.replaceChildren());
+  maxKb.addEventListener("input", () => stale());
+  maxW.addEventListener("input", () => stale()); maxH.addEventListener("input", () => stale());
   const qOpt = h("div", { class: "opt" }, h("span", { class: "lbl" }, "화질 ", qVal), q, h("div", { class: "hint" }, "70~85%면 눈으로 차이를 느끼기 어려워요. PNG는 화질 설정이 없어요."));
   const fmtOpts: SegOption<string>[] = [
     { value: "keep", label: "원래 형식" },
@@ -184,7 +196,7 @@ export function mountCompress(root: HTMLElement): Mounted {
     { value: "image/webp", label: "WebP" },
     { value: "image/avif", label: "AVIF" },
   ];
-  const fmtSeg = seg(fmtOpts, fmt, (v) => { fmt = v; writePref(PREF.imgFmt, v); syncQ(); out.replaceChildren(); });
+  const fmtSeg = seg(fmtOpts, fmt, (v) => { fmt = v; writePref(PREF.imgFmt, v); syncQ(); stale(); });
   const fmtHint = h("div", { class: "hint" });
   const count = h("span", { class: "muted" });
   const panel = h("div", { class: "panel", hidden: true },
@@ -202,7 +214,7 @@ export function mountCompress(root: HTMLElement): Mounted {
         h("div", { class: "hint" }, "적으면 그 안에 드는 가장 높은 화질로 저장하고, 화질만으로 안 되면 크기를 줄여요. 위 화질이 가장 높은 값이에요."))));
   root.append(dz, err.el, panel, stickyActions(go), prog.el, out);
   // 사진을 더하거나 빼거나 형식·화질·크기를 바꾸면 지난 결과는 지금 설정과 달라요(옛 결과·내려받기를 걷어요)
-  list.onEdit = () => out.replaceChildren();
+  list.onEdit = () => stale();
 
   // 브라우저가 저장할 수 없는 형식은 단추를 숨겨요(QA 10바퀴). 예전에는 줄 그은 단추 + 두 줄 안내였는데,
   // AVIF 는 Chrome·Safari·Firefox 모두 저장하지 못해서 거의 모든 사람에게 못 누르는 단추와 경고만 보였어요
@@ -224,7 +236,7 @@ export function mountCompress(root: HTMLElement): Mounted {
     dz.setCompact(n > 0, "사진 더 넣기", n);
     count.textContent = `${n}장 · ${formatSize(list.items.reduce((a, x) => a + x.file.size, 0))}`;
     const busy = list.items.some((x) => !x.w && !x.error);
-    go.disabled = !ok || busy;
+    go.disabled = job.busy || !ok || busy;
     go.textContent = !n ? "사진을 넣어 주세요" : busy ? "사진 여는 중…" : `${ok}장 변환하기`;
   };
   list.onChange();
@@ -245,18 +257,19 @@ export function mountCompress(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
-    const its = list.items.filter(isDecoded);
+    const its = list.items.filter(isDecoded), live = job.start();
     const results: { it: ImgItem; blob: Blob; type: string; w: number; h: number; name: string }[] = [];
     const mw = Number(sizePref(maxW.value)) || 0, mh = Number(sizePref(maxH.value)) || 0;
     maxKb.value = kbInput(maxKb.value); // 칸을 떠나지 않고 바로 눌렀을 때도 칸 = 쓰는 값
     const limitKb = maxKb.value;
     const limit = Number(limitKb) * 1000 || 0;
-    let missed = 0, looksUnder = "";
+    let missed = 0, looksUnder = "", shrunk = 0;
     try {
       for (let i = 0; i < its.length; i++) {
         const it = its[i];
         prog.set(i / its.length, `${i + 1}/${its.length} ${it.file.name}`);
         const img = await decodeImage(it.file);
+        if (!live()) { img.close(); return; }
         const type = await targetType(it.file);
         const fit = fitWithin(img.width, img.height, mw, mh);
         const fill = type === "image/jpeg" ? "#fff" : null;
@@ -265,7 +278,7 @@ export function mountCompress(root: HTMLElement): Mounted {
         if (!limit) {
           const c = drawToCanvas(img, fit.width, fit.height, fill);
           blob = await canvasToBlob(c, type, lossy ? quality / 100 : undefined);
-          cw = c.width; ch = c.height; c.width = c.height = 0;
+          cw = c.width; ch = c.height; if (cw < fit.width) shrunk++; c.width = c.height = 0;
         } else {
           // 한도 안에 드는 것 중 가장 높은 화질·큰 크기(lib.ts fitToSize). 크기가 같은 시도는 그림을 한 번만 그려요
           const canvases = new Map<number, HTMLCanvasElement>();
@@ -284,6 +297,7 @@ export function mountCompress(root: HTMLElement): Mounted {
           if (!r.fits) { missed++; looksUnder ||= overButLooksUnder(r.size, limit, 1); }
         }
         img.close();
+        if (!live()) return;
         const sameFmt = type === it.file.type;
         results.push({ it, blob, type, w: cw, h: ch, name: outName(it.file.name, sameFmt ? "압축" : "", extFor(type)) });
       }
@@ -307,13 +321,14 @@ export function mountCompress(root: HTMLElement): Mounted {
       if (limit) box.append(h("p", { class: `hint${missed ? " bad" : ""}` }, missed
         ? `${missed}장은 가장 작게 해도 ${limitKb}KB를 넘어요.${looksUnder}${results.some((r) => r.type === "image/png") ? " PNG라면 JPG로 저장해 보세요." : ""}`
         : `모두 장마다 ${limitKb}KB 이하로 맞췄어요.`));
+      if (shrunk) box.append(shrunkNote(shrunk));
       if (results.some((r) => r.it.file.type === "image/gif")) box.append(h("p", { class: "hint" }, "움직이는 GIF는 첫 장면만 남아요."));
       out.replaceChildren(box);
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); list.onChange(); }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); list.onChange(); } }
   }
   syncQ();
-  return { onPaste: add, unmount: () => list.clear() };
+  return { onPaste: add, unmount: () => { job.stop(); list.clear(); } };
 }
 
 /* ═════════ 7. 사진 정보(EXIF·위치) 지우기 ═════════ */
@@ -347,8 +362,10 @@ const chipsEl = (meta: Meta) => h("div", { class: "chips" }, meta.count ? meta.c
 
 export function mountExif(root: HTMLElement): Mounted {
   const err = alertBox();
-  const prog = progress();
+  const prog = progress(() => stopByHand(job, list.onChange, go)), job = makeJob(prog);
   const out = h("div");
+  /** 사진이나 설정이 바뀌면 지난 결과도, 만들던 것도 지금 모습과 달라요 */
+  const stale = () => { job.stop(); out.replaceChildren(); list.onChange(); };
   const list = imageList({ orderable: false });
   const dz = dropzone({ accept: IMG_ACCEPT, title: "정보를 지울 사진을 끌어다 놓으세요", sub: "여러 장 가능 · JPG · PNG · WebP · HEIC · 붙여넣기도 돼요", onFiles: add });
   const go = h("button", { type: "button", class: "btn primary big", onclick: run }, "정보 지우기");
@@ -358,7 +375,7 @@ export function mountExif(root: HTMLElement): Mounted {
     list.el, summary,
     h("p", { class: "hint" }, "사진을 브라우저에서 새로 그려 저장하는 방식이라 위치 · 카메라 · 날짜 같은 정보가 모두 빠져요. 사진 방향은 맞게 돌려서 저장해요. JPG는 화질 95%로 저장하고, 색 프로필이 빠져서 넓은 색영역 사진은 색이 조금 달라질 수 있어요."));
   root.append(dz, err.el, panel, stickyActions(go), prog.el, out);
-  list.onEdit = () => out.replaceChildren(); // 사진을 더하거나 빼면 지난 결과를 걷어요
+  list.onEdit = () => stale(); // 사진을 더하거나 빼면 지난 결과를 걷어요
 
   list.onChange = () => {
     const n = list.items.length;
@@ -366,7 +383,7 @@ export function mountExif(root: HTMLElement): Mounted {
     dz.setCompact(n > 0, "사진 더 넣기", n);
     const busy = list.items.some((x) => (!x.w && !x.error) || (!x.meta && !x.error));
     const ok = list.items.filter(isDecoded).length;
-    go.disabled = !ok || busy;
+    go.disabled = job.busy || !ok || busy;
     go.textContent = !n ? "사진을 넣어 주세요" : busy ? "정보 읽는 중…" : `${ok}장 정보 지우기`;
     const gps = list.items.filter((x) => x.meta?.gps).length;
     summary.hidden = !n || busy;
@@ -389,13 +406,14 @@ export function mountExif(root: HTMLElement): Mounted {
 
   async function run() {
     err.hide(); out.replaceChildren(); go.disabled = true;
-    const its = list.items.filter(isDecoded);
+    const its = list.items.filter(isDecoded), live = job.start();
     const results: { it: ImgItem; blob: Blob; after: Meta; name: string; shrunk: string | null }[] = [];
     try {
       for (let i = 0; i < its.length; i++) {
         const it = its[i];
         prog.set(i / its.length, `${i + 1}/${its.length} ${it.file.name}`);
         const img = await decodeImage(it.file);
+        if (!live()) { img.close(); return; }
         let type = it.file.type;
         if (!["image/jpeg", "image/png", "image/webp"].includes(type) || !(await canEncode(type))) type = it.file.type === "image/png" ? "image/png" : "image/jpeg";
         const c = drawToCanvas(img, img.width, img.height, type === "image/jpeg" ? "#fff" : null);
@@ -405,6 +423,7 @@ export function mountExif(root: HTMLElement): Mounted {
         const blob = await canvasToBlob(c, type, type === "image/png" ? undefined : 0.95);
         c.width = c.height = 0;
         const after = await readMeta(blob);
+        if (!live()) return;
         results.push({ it, blob, after, name: outName(it.file.name, "정보삭제", extFor(type)), shrunk });
       }
       prog.set(1, "완료!");
@@ -419,10 +438,10 @@ export function mountExif(root: HTMLElement): Mounted {
       for (const r of results) box.append(resultItem({ name: r.name, blob: r.blob, thumb: h("img", { class: "fthumb", src: r.it.thumb, alt: "" }), extra: h("span", {},
         r.after.count === 0 ? h("span", { class: "chip clean" }, "다시 확인: 남은 정보 없음") : h("span", { class: "chip" }, `남은 정보 ${r.after.count}개`),
         r.shrunk ? h("span", { class: "chip warn", title: "이 기기가 다룰 수 있는 크기보다 커서 줄였어요" }, "크기 줄어듦 ", ...arrowed(r.shrunk)) : null) }));
-      if (results.some((r) => r.shrunk)) box.append(h("p", { class: "hint" }, "이 기기가 한 번에 다룰 수 있는 크기보다 큰 사진은 해상도가 줄어요. 원래 크기가 필요하면 PC에서 해 주세요."));
+      if (results.some((r) => r.shrunk)) box.append(h("p", { class: "hint" }, SHRUNK_TEXT));
       out.replaceChildren(box);
-    } catch (e) { err.show(errMsg(e)); }
-    finally { prog.hide(); list.onChange(); }
+    } catch (e) { if (live()) err.show(errMsg(e)); }
+    finally { if (live()) { job.end(); list.onChange(); } }
   }
-  return { onPaste: add, unmount: () => list.clear() };
+  return { onPaste: add, unmount: () => { job.stop(); list.clear(); } };
 }
