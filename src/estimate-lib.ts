@@ -72,7 +72,7 @@ export function sumOf(items: Item[], vat: VatMode): Line {
 /** 1234000 → '일백이십삼만사천' (금액 문서에서 쓰는 대로 앞의 '일'도 적어요) */
 export function koreanNumber(n: number): string {
   if (!n) return "영";
-  const D = "영일이삼사오육칠팔구", U = ["", "십", "백", "천"], G = ["", "만", "억", "조", "경"];
+  const D = "영일이삼사오육칠팔구", U = ["", "십", "백", "천"], G = ["", "만", "억", "조", "경", "해", "자"];
   let out = "", v = Math.abs(n);
   for (let g = 0; v > 0; g++, v = Math.floor(v / 10000)) {
     let part = "", q = v % 10000;
