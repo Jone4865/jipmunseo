@@ -8,6 +8,7 @@ import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
+import { draftSlot, watchDraft } from "./draft.js";
 import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, type Est, type EstType, type Item, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
@@ -35,11 +36,17 @@ export function mountEstimate(root: HTMLElement): Mounted {
   const err = alertBox(), prog = progress(), out = h("div");
 
   /* ───── 저장 ───── */
-  let draftT = 0;
-  function keepDraft(): void {
-    clearTimeout(draftT);
-    if (!writePref(PREF.estDraft, JSON.stringify(est)) && !warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); }
-  }
+  const slot = draftSlot<Est>({
+    key: PREF.estDraft, now: () => est, read: readEst, filled: estFilled,
+    rescue: (d) => {
+      const docs = readDocs();
+      if (docs.some((x) => JSON.stringify(x.est) === JSON.stringify(readEst(d)))) return;
+      if (writePref(PREF.estDocs, JSON.stringify([{ est: d, at: Date.now() }, ...docs.filter((x) => x.est.id !== d.id)]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
+    },
+    adopt: (d) => { est = d; fillForm(); changed(); slot.settle(); },
+    fail: () => { if (!warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); } },
+  });
+  const keepDraft = slot.keep;
   const hasContent = () => estFilled(est);
   const savedOne = () => readDocs().find((d) => d.est.id === est.id);
   const isSaved = () => { const s = savedOne(); return !!s && JSON.stringify(s.est) === JSON.stringify(readEst(est)); };
@@ -249,7 +256,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
     sums.replaceChildren(...(est.vat === "none" ? [] : [pair("공급가액", s.supply), pair("세액", s.tax)]), pair("합계", s.total));
     go.disabled = !ready; saveBtn.disabled = !hasContent();
     go.textContent = ready ? "PDF 만들기" : "품목을 적어 주세요";
-    clearTimeout(draftT); draftT = window.setTimeout(keepDraft, 400);
+    slot.later();
     schedule();
   }
 
@@ -278,11 +285,10 @@ export function mountEstimate(root: HTMLElement): Mounted {
     finally { if (g === gen) { busy = false; prog.hide(); go.disabled = false; } }
   }
 
-  const flush = () => { if (document.visibilityState === "hidden") keepDraft(); };
-  document.addEventListener("visibilitychange", flush);
+  const unwatch = watchDraft(slot, { draft: PREF.estDraft, docs: PREF.estDocs }, () => renderDocs());
   let lastW = 0;
   const ro = new ResizeObserver(() => { if (sheets.clientWidth !== lastW) { lastW = sheets.clientWidth; schedule(); } });
   ro.observe(sheets);
-  renderDocs(); fillForm(); changed();
-  return { unmount: () => { gone = true; gen++; keepDraft(); clearTimeout(drawT); ro.disconnect(); document.removeEventListener("visibilitychange", flush); } };
+  renderDocs(); fillForm(); changed(); slot.settle(); // 열기만 한 것은 저장하지 않아요
+  return { unmount: () => { gone = true; gen++; slot.flush(); clearTimeout(drawT); ro.disconnect(); unwatch(); } };
 }

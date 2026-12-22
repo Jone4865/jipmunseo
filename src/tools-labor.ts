@@ -8,6 +8,7 @@ import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
+import { draftSlot, watchDraft } from "./draft.js";
 import { PAGE_W, commas, priceText, won } from "./estimate-lib.js";
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
@@ -37,11 +38,17 @@ export function mountLabor(root: HTMLElement): Mounted {
   const err = alertBox(), prog = progress(), out = h("div");
 
   /* ───── 저장 ───── */
-  let draftT = 0;
-  function keepDraft(): void {
-    clearTimeout(draftT);
-    if (!writePref(PREF.laborDraft, JSON.stringify(doc)) && !warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); }
-  }
+  const slot = draftSlot<Labor>({
+    key: PREF.laborDraft, now: () => doc, read: readLabor, filled: laborFilled,
+    rescue: (d) => {
+      const docs = readDocs();
+      if (docs.some((x) => JSON.stringify(x.doc) === JSON.stringify(readLabor(d)))) return;
+      if (writePref(PREF.laborDocs, JSON.stringify([{ doc: d, at: Date.now() }, ...docs.filter((x) => x.doc.id !== d.id)]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
+    },
+    adopt: (d) => { doc = d; fillForm(); changed(); slot.settle(); },
+    fail: () => { if (!warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); } },
+  });
+  const keepDraft = slot.keep;
   const savedOne = () => readDocs().find((d) => d.doc.id === doc.id);
   const isSaved = () => { const s = savedOne(); return !!s && JSON.stringify(s.doc) === JSON.stringify(readLabor(doc)); };
   function store(): boolean {
@@ -380,7 +387,7 @@ export function mountLabor(root: HTMLElement): Mounted {
       barK.textContent = "실지급 "; barV.textContent = `${won(sum.net)}원`;
     } else { barK.textContent = "1주 "; barV.textContent = hm(weekMin(doc)); need ||= weekMin(doc) ? "" : "요일별 시간을 골라 주세요"; }
     go.disabled = !!need; go.textContent = need || "PDF 만들기"; saveBtn.disabled = !laborFilled(doc);
-    clearTimeout(draftT); draftT = window.setTimeout(keepDraft, 400);
+    slot.later();
     schedule();
   }
 
@@ -408,11 +415,10 @@ export function mountLabor(root: HTMLElement): Mounted {
     finally { if (g === gen) { busy = false; prog.hide(); go.disabled = false; } }
   }
 
-  const flush = () => { if (document.visibilityState === "hidden") keepDraft(); };
-  document.addEventListener("visibilitychange", flush);
+  const unwatch = watchDraft(slot, { draft: PREF.laborDraft, docs: PREF.laborDocs }, () => renderDocs());
   let lastW = 0;
   const ro = new ResizeObserver(() => { if (sheets.clientWidth !== lastW) { lastW = sheets.clientWidth; schedule(); } });
   ro.observe(sheets);
-  renderDocs(); fillForm(); changed();
-  return { unmount: () => { gone = true; gen++; keepDraft(); clearTimeout(drawT); ro.disconnect(); document.removeEventListener("visibilitychange", flush); } };
+  renderDocs(); fillForm(); changed(); slot.settle(); // 열기만 한 것은 저장하지 않아요
+  return { unmount: () => { gone = true; gen++; slot.flush(); clearTimeout(drawT); ro.disconnect(); unwatch(); } };
 }
