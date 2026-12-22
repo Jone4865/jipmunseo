@@ -90,6 +90,9 @@ function fill<T extends object>(base: T, raw: unknown): T {
   return Object.fromEntries(Object.keys(base).map((k) => [k, str(r[k], 200)])) as T;
 }
 export const readSupplier = (raw: unknown): Supplier => fill(emptySupplier(), raw);
+/** 지금 내 정보에 이 문서에서 고친 칸만 옮겨요(나머지 칸은 그대로) */
+export const mergeSupplier = (now: Supplier, doc: Supplier, keys: readonly (keyof Supplier)[]): Supplier =>
+  ({ ...now, ...Object.fromEntries(keys.map((k) => [k, doc[k]])) });
 /** 저장소의 값이 깨졌거나 옛 모양이어도 화면이 멈추지 않게 모양을 맞춰요. 문서가 아니면 null */
 export function readEst(raw: unknown): Est | null {
   const r = obj(raw);

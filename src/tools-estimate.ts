@@ -7,7 +7,7 @@ import { holdTaps } from "./tap.js";
 import { kstDateLabel, needsKoFont, safeName } from "./lib.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
-import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, PAGE_H, type Est, type EstType, type Item, type Op, type Saved, type VatMode } from "./estimate-lib.js";
+import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, PAGE_H, type Est, type EstType, type Item, type Op, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
 const DPI = 200, JPG_Q = 0.92;
@@ -83,8 +83,10 @@ export function mountEstimate(root: HTMLElement): Mounted {
     if (ok) renderDocs(); else err.show(NO_STORE);
     return ok;
   }
+  /** 저장이 막힌 브라우저에서 PDF 로 받아 둔 내용 — 이대로면 저장이 안 돼도 새 문서로 넘어가요 */
+  let pdfOf = "";
   /** 다른 문서로 넘어가기 전에 쓰던 것을 저장 목록에 넣어요. 저장이 안 되면 넘어가지 않아요 */
-  const leaveCurrent = (): boolean => !hasContent() || isSaved() || store();
+  const leaveCurrent = (): boolean => !hasContent() || isSaved() || pdfOf === JSON.stringify(est) || store();
   function open(next: Est, msg: string): void {
     est = next; keepDraft(); fillForm(); changed(); toast(msg);
     form.scrollIntoView({ block: "start" }); holdTaps();
@@ -129,17 +131,25 @@ export function mountEstimate(root: HTMLElement): Mounted {
   const toPanel = h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", {}, "받는 곳")),
     h("div", { class: "est-grid" }, to("name", "상호 또는 이름", { ph: "예) 한빛상사", cls: "wide" }), to("person", "담당자"), to("tel", "전화", { mode: "tel", max: 30 })), toMore);
 
-  const saveMe = () => { me = { ...est.me }; writePref(PREF.estMe, JSON.stringify(me)); meTitle(); };
-  const mine = <K extends keyof Est["me"]>(k: K, label: string, o: FieldOpt = {}) => field(label, () => est.me[k], (v) => { est.me[k] = v; saveMe(); }, o);
+  // 고친 칸만 바꿔요 — 옛 문서를 열어 한 칸 고쳤다고 지금 내 정보(주소 · 계좌)가 옛 값으로 돌아가지 않게
+  const saveMe = (...keys: (keyof Est["me"])[]) => { me = mergeSupplier(readPref(PREF.estMe) === null ? me : readSupplier(readJson(PREF.estMe)), est.me, keys); writePref(PREF.estMe, JSON.stringify(me)); meTitle(); };
+  const mine = <K extends keyof Est["me"]>(k: K, label: string, o: FieldOpt = {}) => field(label, () => est.me[k], (v) => { est.me[k] = v; saveMe(k); }, o);
   const meSum = h("span", { class: "est-sum" });
   const meTitle = () => { meSum.textContent = est.me.name || "아직 적지 않았어요"; };
+  const wipeMe = h("button", { type: "button", class: "btn ghost sm", style: "margin-top:12px" }, "내 정보 비우기");
+  let wipeArmed = 0;
+  const wipeRest = () => { clearTimeout(wipeArmed); wipeArmed = 0; wipeMe.textContent = "내 정보 비우기"; wipeMe.classList.remove("est-sure"); };
+  wipeMe.addEventListener("click", () => {
+    if (!wipeArmed) { wipeMe.textContent = "정말 비울까요?"; wipeMe.classList.add("est-sure"); wipeArmed = window.setTimeout(wipeRest, 4000); return; }
+    wipeRest(); est.me = emptySupplier(); saveMe(...(Object.keys(est.me) as (keyof Est["me"])[])); fillForm(); changed(); toast("내 정보를 비웠어요");
+  });
   const mePanel = h("details", { class: "panel est-me", open: !est.me.name || null }, h("summary", {}, h("h2", {}, "공급자(내 정보)"), meSum),
     h("p", { class: "hint", style: "margin:0 0 12px" }, "한 번 적으면 다음 문서에도 들어가요."),
     h("div", { class: "est-grid" },
-      mine("name", "상호"), mine("ceo", "대표자"), field("사업자등록번호", () => est.me.bizNo, (v) => { est.me.bizNo = bizNoText(v); meNo.check(); saveMe(); }, { ph: "000-00-00000", mode: "numeric", max: 20, after: meNo.el }), mine("tel", "전화", { mode: "tel", max: 30 }),
+      mine("name", "상호"), mine("ceo", "대표자"), field("사업자등록번호", () => est.me.bizNo, (v) => { est.me.bizNo = bizNoText(v); meNo.check(); saveMe("bizNo"); }, { ph: "000-00-00000", mode: "numeric", max: 20, after: meNo.el }), mine("tel", "전화", { mode: "tel", max: 30 }),
       mine("addr", "주소", { max: 100, cls: "wide" }), mine("biz", "업태", { ph: "예) 서비스" }), mine("kind", "종목", { ph: "예) 디자인" }),
       mine("bank", "입금 계좌", { ph: "은행 · 계좌번호 · 예금주", max: 80, cls: "wide" })),
-    h("button", { type: "button", class: "btn ghost sm", style: "margin-top:12px", onclick: () => { est.me = emptySupplier(); saveMe(); fillForm(); changed(); } }, "내 정보 비우기"));
+    wipeMe);
   syncs.push(meTitle);
 
   /* ───── 품목 ───── */
@@ -299,6 +309,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
       const name = `${safeName([TITLES[est.type], est.to.name.trim(), est.date].filter(Boolean).join("_"))}.pdf`;
       const blob = new Blob([bytes], { type: "application/pdf" });
       const kept = store();
+      if (!kept) pdfOf = JSON.stringify(est);
       const box = h("div", { class: "result", id: "result" }, h("h2", {}, icon("ok"), `${TITLES[est.type]} PDF를 만들었어요`),
         resultItem({ name, blob, extra: `${pages.length}쪽${kept ? " · 저장 목록에도 넣었어요" : ""}` }));
       const file = new File([blob], name, { type: "application/pdf" });

@@ -1,13 +1,21 @@
 // 견적서 · 거래명세서(12-22): 부가세 계산 · 한글 금액 · 쪽 나누기 · 저장한 것 읽기 · 안내 페이지
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import { estFilled, lineOf, sumOf, koreanNumber, qtyText, priceText, commas, bizNoText, bizNoOk, readEst, readSaved, nextNo, wrapText, layoutEst, emptyItem, emptyBuyer, emptySupplier, PAGE_W, PAGE_H, type Est, type Item, type Op } from "../src/estimate-lib.js";
+import { estFilled, lineOf, sumOf, koreanNumber, qtyText, priceText, commas, bizNoText, bizNoOk, readEst, readSaved, mergeSupplier, nextNo, wrapText, layoutEst, emptyItem, emptyBuyer, emptySupplier, PAGE_W, PAGE_H, type Est, type Item, type Op } from "../src/estimate-lib.js";
 import { nextToolsFor } from "../src/lib.js";
 
 const item = (o: Partial<Item>): Item => ({ ...emptyItem(), name: "품목", ...o });
 const est = (o: Partial<Est> = {}): Est => ({ id: "a", type: "quote", no: "20261222-1", date: "2026-12-22", valid: "견적일부터 30일", subject: "", me: { ...emptySupplier(), name: "가나디자인" }, to: { ...emptyBuyer(), name: "한빛상사" }, items: [item({ price: "1000" })], vat: "add", memo: "", ...o });
 const measure = (s: string, size: number) => [...s].reduce((a, c) => a + (c > "~" ? size * 0.9 : size * 0.55), 0);
 const texts = (p: Op[]) => p.flatMap((o) => (o.t === "text" ? [o.s] : []));
+
+describe("내 정보", () => {
+  it("옛 문서에서 고친 칸만 옮기고 나머지는 지금 값 그대로", () => {
+    const now = { ...emptySupplier(), name: "새상호", addr: "새주소", bank: "새계좌" }, old = { ...emptySupplier(), name: "옛상호", addr: "옛주소", bank: "옛계좌", biz: "서비스" };
+    expect(mergeSupplier(now, old, ["biz"])).toEqual({ ...now, biz: "서비스" });
+    expect(mergeSupplier(now, emptySupplier(), Object.keys(now) as (keyof typeof now)[])).toEqual(emptySupplier());
+  });
+});
 
 describe("금액", () => {
   it("별도 · 포함 · 없음", () => {
