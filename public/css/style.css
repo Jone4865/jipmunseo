@@ -36,6 +36,7 @@ nav .links a { text-decoration: none; padding: 8px 0; }
 .arr { display: inline-flex; vertical-align: -.12em; margin: 0 .2em; }
 .arr svg { width: .95em; height: .95em; }
 .donate { white-space: nowrap; }
+footer p a.donate:nth-of-type(n) { display: inline-block; line-height: 44px; } /* 컵 그림 바닥에 글줄이 맞춰져 응원하기만 4px 떠 보였어요 */
 .ic-cup { width: 1.15em; height: 1.15em; vertical-align: -.22em; margin-right: .2em; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
@@ -82,7 +83,8 @@ h1 { font-size: clamp(40px, 6.4vw, 68px); line-height: 1.08; margin: 0 0 18px; l
 .s1 { left: 10%; top: 12%; width: 46%; height: 66%; }
 .s2 { right: 9%; top: 24%; width: 36%; height: 56%; }
 .photo-ph { flex: 1; border-radius: 4px; background: linear-gradient(160deg, #cfe0f5, #9fb9dc); position: relative; overflow: hidden; }
-.photo-ph::after { content: ""; position: absolute; left: 50%; bottom: -12%; width: 52%; height: 70%; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: #6d7f99; box-shadow: 0 -38px 0 -14px #6d7f99; }
+.photo-ph::after { content: ""; position: absolute; left: 50%; bottom: -12%; width: 52%; height: 70%; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: #6d7f99; height: 44%; }
+.photo-ph::before { content: ""; position: absolute; left: 50%; bottom: 40%; width: 32%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #6d7f99; } /* 머리 — 그림자 고정 px 로 그리면 큰 폭에서 몸과 한 덩어리가 됐어요 */
 .hero-badge { position: absolute; left: 30%; bottom: 9%; display: flex; align-items: center; gap: 10px; background: var(--acc); color: #fff; border-radius: 12px; padding: 10px 16px 10px 12px; box-shadow: 0 12px 24px -10px rgba(29,78,216,.7); }
 .hero-badge svg { width: 28px; height: 28px; flex: none; }
 .hero-badge span { display: flex; flex-direction: column; font-size: 12px; line-height: 1.25; opacity: .92; }
@@ -183,6 +185,7 @@ footer p:nth-last-child(-n+3) a, footer p:nth-last-child(4) a { display: inline-
 @media (hover: hover) { .btn.primary:hover:not(:disabled) { background: var(--acc-ink); } }
 .btn.big { padding: 12px 24px; font-size: 17px; min-height: 52px; }
 .btn.sm { min-height: 40px; padding: 6px 12px; font-size: 14px; box-shadow: 1.5px 1.5px 0 var(--ink); border-width: 1.5px; }
+.btn.primary:disabled { opacity: .78; } /* 꺼진 단추의 글이 다음 할 일 안내라 읽혀야 해요(커팅 매트 위 대비 2 → 4.5) */
 .btn.sm:disabled { box-shadow: none; } /* .btn.sm 이 .btn:disabled 뒤에 있어서 꺼진 작은 버튼에도 그림자가 남아 눌리는 것처럼 보였어요 */
 .btn.ghost { box-shadow: none; border-color: var(--line2); background: transparent; }
 @media (hover: hover) { .btn.ghost:hover:not(:disabled) { border-color: var(--ink); box-shadow: none; transform: none; } }
