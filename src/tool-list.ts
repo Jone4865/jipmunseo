@@ -14,6 +14,7 @@ export const TOOL_INFO: readonly ToolInfo[] = [
   { id: "pdf-organize", title: "PDF 회전 · 순서 바꾸기", desc: "썸네일을 보면서 돌리고, 옮기고, 지운 뒤 저장해요." },
   { id: "pdf-compress", title: "PDF 용량 줄이기", desc: "안의 사진을 다시 저장해서 2MB·5MB 같은 제출 용량에 맞춰요." },
   { id: "estimate", title: "견적서 · 거래명세서", desc: "품목과 단가를 적으면 부가세와 합계를 계산해 A4 PDF로 만들어요." },
+  { id: "labor", title: "알바 근로계약서 · 임금명세서", desc: "시급과 일한 시간을 적으면 주휴수당과 공제액을 계산해 PDF로 만들어요." },
   { id: "id-mask", title: "신분증 가리기 · 워터마크", desc: "주민번호 뒷자리를 가리고 ‘OO 제출용’을 넣은 사본을 만들어요." },
   { id: "img-to-pdf", title: "이미지 → PDF", desc: "사진 여러 장을 A4 또는 원본 크기 PDF 하나로 묶어요." },
   { id: "pdf-to-img", title: "PDF → 이미지", desc: "PDF 쪽마다 JPG 한 장으로 바꿔요. 사진만 받는 곳에 서류를 낼 때 써요." },

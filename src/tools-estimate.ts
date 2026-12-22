@@ -1,17 +1,16 @@
 // 견적서 · 거래명세서 작성기(12-22). 칸을 채우면 한국 양식(A4)으로 그려서 PDF 로 만들어요. 이 기기 안에서만 돌아요.
-//  - 그리기: estimate-lib.ts layoutEst 의 그리기 목록 → 캔버스. 미리보기와 PDF 가 같은 목록이에요.
+//  - 그리기: estimate-lib.ts layoutEst 의 그리기 목록 → 캔버스(sheet.ts). 미리보기와 PDF 가 같은 목록이에요.
 //  - PDF: HWP 보기와 같은 길(쪽 JPEG → PDF 워커 runPdf("pages")). 그림 PDF 라 받는 쪽 기기에 한글 글꼴이 없어도 깨지지 않아요.
 //  - 저장: 저장한 문서 · 쓰던 문서 · 공급자 정보를 localStorage 에 둬요(처리방침 '이 브라우저에 기억하는 것').
-import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, runPdf, canvasToBlob, focusIfLost, once, toast, say } from "./ui.js";
+import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say } from "./ui.js";
 import { holdTaps } from "./tap.js";
-import { kstDateLabel, needsKoFont, safeName } from "./lib.js";
+import { kstDateLabel, safeName } from "./lib.js";
+import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
-import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, PAGE_H, type Est, type EstType, type Item, type Op, type Saved, type VatMode } from "./estimate-lib.js";
+import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, type Est, type EstType, type Item, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
-const DPI = 200, JPG_Q = 0.92;
-const FONT = '"JL Sans", "JL Sans Ko", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 const today = (): string => kstDateLabel().replace(/\./g, "-");
 const VAT_HINT: Record<VatMode, string> = {
   add: "적은 단가에 10%를 더해요. 세액은 품목마다 원 단위로 반올림해요.",
@@ -22,39 +21,6 @@ const NO_STORE = "이 브라우저에 저장하지 못했어요. 시크릿 창�
 
 const readDocs = (): Saved[] => readSaved(readPref(PREF.estDocs));
 function readJson(k: string): unknown { try { return JSON.parse(readPref(k) || "null"); } catch { return null; } }
-
-let measureCtx: CanvasRenderingContext2D | null = null;
-const fontOf = (size: number, bold?: boolean) => `${bold ? 700 : 400} ${size}px ${FONT}`;
-function measure(s: string, size: number, bold: boolean): number {
-  measureCtx ||= document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
-  // 작은 글자는 브라우저가 폭을 어림해서, 열 배로 재고 나눠요
-  measureCtx.font = fontOf(size * 10, bold);
-  return measureCtx.measureText(s).width / 10;
-}
-/** 쪽 하나를 캔버스에(scale = 1pt 가 몇 픽셀인지) */
-function paint(c: HTMLCanvasElement, ops: Op[], scale: number): void {
-  c.width = Math.round(PAGE_W * scale); c.height = Math.round(PAGE_H * scale);
-  const g = c.getContext("2d") as CanvasRenderingContext2D;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.setTransform(scale, 0, 0, scale, 0, 0);
-  g.textBaseline = "middle";
-  for (const o of ops) {
-    if (o.t === "fill") { g.fillStyle = o.color; g.fillRect(o.x, o.y, o.w, o.h); }
-    else if (o.t === "line") { g.strokeStyle = o.color; g.lineWidth = o.w; g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke(); }
-    else { g.font = fontOf(o.size, o.bold); g.fillStyle = o.color || "#16181d"; g.textAlign = o.align || "left"; g.fillText(o.s, o.x, o.y + o.size * 0.04); }
-  }
-}
-let coreP: Promise<string | null> | null = null;
-let fontKey = "";
-/** 그릴 글자가 든 글꼴 파일을 받아요. 한글 더 파일은 첫 파일에 없는 글자가 있을 때만(tools-mask.ts 와 같은 방식) */
-async function ensureFont(pages: Op[][]): Promise<boolean> {
-  const text = [...new Set(pages.flat().map((o) => (o.t === "text" ? o.s : "")).join(""))].sort().join("");
-  if (!document.fonts || text === fontKey) return false;
-  const core = await (coreP ||= import("./font-core.js").then((m) => m.JL_CORE, () => { coreP = null; return null; }));
-  const fam = core !== null && !needsKoFont(text, core) ? ['"JL Sans"'] : ['"JL Sans"', '"JL Sans Ko"'];
-  try { await Promise.all(fam.map((f) => document.fonts.load(`700 40px ${f}`, text))); fontKey = text; return true; }
-  catch { return false; } // 못 받으면 기기 글꼴로 그려요. true 를 돌려주면 미리보기가 끝없이 다시 그려져요
-}
 
 export function mountEstimate(root: HTMLElement): Mounted {
   let me = readSupplier(readJson(PREF.estMe));
@@ -295,17 +261,8 @@ export function mountEstimate(root: HTMLElement): Mounted {
       prog.set(null, "PDF 만드는 중…");
       await ensureFont(layoutEst(est, measure));
       if (g !== gen) return;
-      const pages = layoutEst(est, measure), made: { bytes: Uint8Array<ArrayBuffer>; wPt: number; hPt: number }[] = [];
-      for (const p of pages) {
-        const c = document.createElement("canvas");
-        paint(c, p, DPI / 72);
-        const blob = await canvasToBlob(c, "image/jpeg", JPG_Q);
-        c.width = c.height = 0;
-        made.push({ bytes: new Uint8Array(await blob.arrayBuffer()), wPt: PAGE_W, hPt: PAGE_H });
-        if (g !== gen) return;
-      }
-      const { bytes } = await runPdf<{ bytes: Uint8Array<ArrayBuffer> }>("pages", { pages: made }, made.map((m) => m.bytes.buffer));
-      if (g !== gen) return;
+      const pages = layoutEst(est, measure), bytes = await sheetPdf(pages, () => g !== gen);
+      if (!bytes) return;
       const name = `${safeName([TITLES[est.type], est.to.name.trim(), est.date].filter(Boolean).join("_"))}.pdf`;
       const blob = new Blob([bytes], { type: "application/pdf" });
       const kept = store();

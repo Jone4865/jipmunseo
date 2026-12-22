@@ -1,5 +1,5 @@
 // 이 브라우저에 기억하는 것(localStorage) — 고른 값과 최근에 연 도구 이름. 넣은 파일의 이름·내용은 남기지 않아요.
-// 견적서 · 거래명세서(est*)만 사용자가 적은 내용을 저장해요(저장한 문서 · 쓰던 문서 · 공급자 정보).
+// 견적서 · 거래명세서(est*)와 근로계약서 · 임금명세서(labor*)만 사용자가 적은 내용을 저장해요(저장한 문서 · 쓰던 문서 · 내 정보).
 // 처리방침 '이 브라우저에 기억하는 것'(public/privacy.html)과 맞춰요. 저장이 막힌 브라우저면 기본값으로 동작해요.
 
 export const PREF = {
@@ -8,6 +8,7 @@ export const PREF = {
   pdfMode: "jms.pdf.mode", pdfLevel: "jms.pdf.level", pdfTarget: "jms.pdf.target",
   img2pdfSize: "jms.img2pdf.size", img2pdfMargin: "jms.img2pdf.margin",
   estDocs: "jms.est.docs", estDraft: "jms.est.draft", estMe: "jms.est.me",
+  laborDocs: "jms.labor.docs", laborDraft: "jms.labor.draft", laborMe: "jms.labor.me",
   recent: "jms.recent",
 } as const;
 

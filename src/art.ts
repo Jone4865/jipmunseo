@@ -116,6 +116,15 @@ export const ART: Record<string, string> = {
     <path ${A} d="M54 63 h24 v8 h-24 z"/>
     <path ${S} d="M54 63 h24 v8 h-24 z" stroke="var(--acc, #2563eb)"/>
     <path ${S} d="M30 67 h16" stroke-opacity=".55"/>`,
+  // 근무표가 든 계약서와 시계 = 근로계약서 · 임금명세서
+  "labor": `
+    <path ${S} d="M20 8 h62 v68 h-62 z" fill="#fffdf7"/>
+    <path ${S} d="M38 17 h26" stroke-width="3"/>
+    <path ${A} d="M28 26 h23 v10 h-23 z M59.500 36 h15 v10 h-15 z"/>
+    <path ${S} d="M28 26 h46 v20 h-46 z M28 36 h46 M43.500 26 v20 M59 26 v20"/>
+    <path ${S} d="M28 55 h20 M28 62 h14" stroke-opacity=".55"/>
+    <circle cx="82" cy="62" r="18" fill="#fffdf7" stroke="var(--acc, #2563eb)" stroke-width="2"/>
+    <path ${S} d="M82 51 v11 l8 5" stroke="var(--acc, #2563eb)"/>`,
   // 가린 신분증 + 제출용 띠 = 사본 가리기 · 워터마크
   "id-mask": `
     <path ${S} d="M20 18 H100 Q106 18 106 24 V68 Q106 74 100 74 H20 Q14 74 14 68 V24 Q14 18 20 18 Z" fill="#fffdf7"/>

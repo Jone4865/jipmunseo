@@ -32,6 +32,7 @@ check /hwp 200 ^text/html
 check /pdf-compress 200 ^text/html
 check /pdf-merge 200 ^text/html
 check /estimate 200 ^text/html
+check /labor 200 ^text/html
 check /licenses 200 ^text/html
 check /privacy 200 ^text/html
 # 없는 주소: 404 여야 해요(첫 화면 200 이면 404.html 이 빠진 거예요)
