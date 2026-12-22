@@ -37,9 +37,10 @@ export function loadFailBox(online: boolean): HTMLElement {
     h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", class: "btn sm", onclick: () => location.reload() }, "새로 고침")));
 }
 const mountHwp = lazyMount(() => import("./tools-hwp.js").then((m) => m.mountHwp));
+const mountEstimate = lazyMount(() => import("./tools-estimate.js").then((m) => m.mountEstimate));
 const MOUNTS: Record<string, (body: HTMLElement) => Mounted | void> = {
   "hwp-view": mountHwp, "pdf-merge": mountMerge, "pdf-split": mountSplit, "pdf-organize": mountOrganize, "pdf-compress": mountPdfCompress,
-  "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
+  "estimate": mountEstimate, "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
 };
 // 이름·설명은 tool-list.ts 한곳에(첫 화면 HTML 에도 빌드 때 그대로 들어가요)
 const TOOLS: Tool[] = TOOL_INFO.map((t) => ({ ...t, mount: MOUNTS[t.id] }));
@@ -289,7 +290,7 @@ window.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [
 window.addEventListener("drop", (e) => {
   if (!e.defaultPrevented && [...(e.dataTransfer?.types || [])].includes("Files")) {
     e.preventDefault();
-    if (active) toast("점선 상자 안에 놓아 주세요");
+    if (active) toast(view.querySelector(".drop") ? "점선 상자 안에 놓아 주세요" : "이 도구는 파일을 넣지 않아요. 칸에 적어 주세요");
     else offerTools([...(e.dataTransfer as DataTransfer).files]);
   }
 });

@@ -1,4 +1,5 @@
-// 이 브라우저에 기억하는 설정(localStorage) — 고른 값과 최근에 연 도구 이름만. 문서 이름·내용은 남기지 않아요.
+// 이 브라우저에 기억하는 것(localStorage) — 고른 값과 최근에 연 도구 이름. 넣은 파일의 이름·내용은 남기지 않아요.
+// 견적서 · 거래명세서(est*)만 사용자가 적은 내용을 저장해요(저장한 문서 · 쓰던 문서 · 공급자 정보).
 // 처리방침 '이 브라우저에 기억하는 것'(public/privacy.html)과 맞춰요. 저장이 막힌 브라우저면 기본값으로 동작해요.
 
 export const PREF = {
@@ -6,11 +7,13 @@ export const PREF = {
   imgFmt: "jms.img.fmt", imgQuality: "jms.img.q", imgMaxW: "jms.img.maxw", imgMaxH: "jms.img.maxh", imgMaxKb: "jms.img.maxkb",
   pdfMode: "jms.pdf.mode", pdfLevel: "jms.pdf.level", pdfTarget: "jms.pdf.target",
   img2pdfSize: "jms.img2pdf.size", img2pdfMargin: "jms.img2pdf.margin",
+  estDocs: "jms.est.docs", estDraft: "jms.est.draft", estMe: "jms.est.me",
   recent: "jms.recent",
 } as const;
 
 export function readPref(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
-export function writePref(k: string, v: string): void { try { localStorage.setItem(k, v); } catch { /* 기억 못 해도 괜찮아요 */ } }
+/** 기억했으면 true. 설정은 못 기억해도 괜찮지만, 문서 저장(견적서)은 돌려준 값을 보고 알려요 */
+export function writePref(k: string, v: string): boolean { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 
 /** 고를 수 있는 값 중 하나면 그 값, 아니면 기본값 */
 export function pickPref<T extends string>(raw: string | null, allowed: readonly T[], dflt: T): T {

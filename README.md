@@ -21,13 +21,14 @@ https://jipmunseo.pages.dev (Cloudflare Pages · 예전 `*.vercel.app` 주소는
 | `#pdf-compress` | 용량 줄이기: **사진만 줄이기**(글자·링크 그대로, 안의 JPEG·Flate 사진을 긴 변·화질 기준으로 다시 저장 + 압축 안 된 스트림 Flate) / **쪽을 통째로 이미지로**(PDF.js 로 dpi 맞춰 그려서 JPEG 쪽 PDF) | `src/pdf-shrink.ts`(워커에서 실행, 노드 테스트) |
 | `#id-mask` | 서류 사본 가리기(끌어서 검은 네모, 그림 위에 칠해 저장 → 밑 글자 안 남음) + "OO 제출용 · 날짜 · 다른 용도 사용 금지" 대각선 반복 워터마크. 사진 → JPG·A4 PDF, PDF(10쪽까지) → 이미지 PDF | `src/tools-mask.ts` |
 | `#pdf-to-img` | **PDF → 이미지**(고도화 12-22): 쪽마다 JPG 한 장. 쪽 고르기(썸네일·번호), 선명도 150/200/300dpi, 한 장이면 JPG·여러 장이면 ZIP + 한 장씩, 휴대폰은 공유 시트. 한 번에 만드는 쪽 수는 HWP 내보내기와 같은 한도(`maxExportPages`). iLovePDF·Smallpdf·PDF24 에 다 있고 여기만 없던 도구예요 | `src/tools-pdfimg.ts` |
+| `#estimate` | **견적서 · 거래명세서**(12-22, 안내 `/estimate`): 품목 표(수량·단가·부가세 별도/포함/없음·할인 줄) → A4 그림 PDF(쪽 JPEG 200dpi → `runPdf("pages")`). 계산·쪽 배치는 DOM 없는 `src/estimate-lib.ts`(미리보기와 PDF 가 같은 그리기 목록). 저장한 문서·쓰던 문서·공급자 정보는 localStorage `jms.est.*` | `src/tools-estimate.ts` |
 | `#img-to-pdf` · `#img-compress` · `#exif-clean` | 이미지 → PDF / 압축·변환 / 정보 지우기 | `src/tools-img.ts` |
 | `#bg-remove` | 배경 지우기 (기기 안 AI, 처음 한 번 모델 약 56MB) | `src/tools-bg.ts` |
 
 결과 PDF 에는 제작 도구 이름(Producer·Creator)을 넣지 않아요.
 
 - 첫 화면에 파일을 떨어뜨리면 쓸 수 있는 도구를 보여 주고, 고르면 그 도구에 파일을 넘겨요(HWP·여러 PDF처럼 도구가 하나면 바로 열어요 — `src/lib.ts` `toolsForFiles`, `src/app.ts` `offerTools`·`giveFiles`).
-- 이 브라우저에 기억하는 것(`src/prefs.ts`, localStorage): HWP 화질·굵은 글꼴·저장 형식, 이미지 압축의 형식·화질·최대 크기, PDF 용량 줄이기의 방법·정도, 최근에 연 도구 3개(첫 화면 소개 아래 칩). 문서 이름·내용은 남기지 않아요. 처리방침 '이 브라우저에 기억하는 것'과 같이 고쳐요.
+- 이 브라우저에 기억하는 것(`src/prefs.ts`, localStorage): HWP 화질·굵은 글꼴·저장 형식, 이미지 압축의 형식·화질·최대 크기, PDF 용량 줄이기의 방법·정도, 최근에 연 도구 3개(첫 화면 소개 아래 칩). 문서 이름·내용은 남기지 않아요. 처리방침 '이 브라우저에 기억하는 것'과 같이 고쳐요. 견적서 · 거래명세서만 적은 내용을 저장해요(`jms.est.*`).
 
 - 홈 화면 앱·인터넷 없이 다시 열기(2026-10-18): `public/manifest.webmanifest`(바로가기 'HWP 보기 · 변환'·'PDF 합치기'·'신분증 가리기', PC Chrome·Edge 에 설치하면 HWP·HWPX·PDF 를 '연결 프로그램 › 집문서'로 열어 첫 화면 도구 고르기로 넘겨요 — `file_handlers` + `launchQueue`). 서비스 워커 `dist/sw.js`(`config/sw.js` + `config/sw-plugin.ts`, 빌드할 때 미리 저장 목록·버전을 채워요): 화면·JS·CSS·아이콘·안내 페이지만 미리 저장하고, `/vendor/*`(23MB)는 그 도구를 한 번 쓰면 따로(`jms-vendor-v1`, 앱 버전이 바뀌어도 남음) 저장해요. HTML(404)·부분 응답은 저장하지 않고, 화면이 형식 검사로 `cache: "reload"` 다시 받기를 하면 네트워크로 가서 저장본을 고쳐요. 배경 지우기 모델(staticimgly.com)은 건드리지 않아요. `_headers` 에 `sw.js` no-cache, 서비스 워커가 Pretendard 를 받게 `connect-src` 에 같은 경로. 처리방침 '이 브라우저에 기억하는 것'에 Cache Storage 를 더했어요(적용일 10월 18일).
 - 손가락 화면(QA 3바퀴, 2026-10-19): 휴대폰·태블릿에서는 파일 넣는 곳이 '…을 골라 주세요'로 보이고 '눌러서 고르기'·'붙여넣기도 돼요'는 빠져요(끌어다 놓을 곳·붙여넣을 키가 없어요 — `src/ui.ts` `dropText`). 목록의 위로·아래로·빼기와 작은 단추는 44px.

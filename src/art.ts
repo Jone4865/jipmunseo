@@ -106,6 +106,16 @@ export const ART: Record<string, string> = {
     <path ${S} d="M48 44 h20 M48 51 h22" stroke-opacity=".5"/>
     <path ${S} d="M100 8 L84 24 M84 14 v10 h10" stroke="var(--acc, #2563eb)"/>
     <path ${S} d="M16 84 L32 68 M32 78 v-10 h-10" stroke="var(--acc, #2563eb)"/>`,
+  // 품목표와 합계 칸 = 견적서 · 거래명세서
+  "estimate": `
+    <path ${S} d="M30 12 h64 v70 h-64 z" stroke-opacity=".45"/>
+    <path ${S} d="M22 6 h64 v70 h-64 z" fill="#fffdf7"/>
+    <path ${S} d="M42 15 h24" stroke-width="3"/>
+    <path ${A} d="M30 24 h48 v8 h-48 z"/>
+    <path ${S} d="M30 24 h48 v34 h-48 z M30 32 h48 M30 40.500 h48 M30 49 h48 M54 24 v34 M66 24 v34"/>
+    <path ${A} d="M54 63 h24 v8 h-24 z"/>
+    <path ${S} d="M54 63 h24 v8 h-24 z" stroke="var(--acc, #2563eb)"/>
+    <path ${S} d="M30 67 h16" stroke-opacity=".55"/>`,
   // 가린 신분증 + 제출용 띠 = 사본 가리기 · 워터마크
   "id-mask": `
     <path ${S} d="M20 18 H100 Q106 18 106 24 V68 Q106 74 100 74 H20 Q14 74 14 68 V24 Q14 18 20 18 Z" fill="#fffdf7"/>
