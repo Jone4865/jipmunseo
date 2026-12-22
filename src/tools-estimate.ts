@@ -8,7 +8,7 @@ import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
-import { draftSlot, watchDraft } from "./draft.js";
+import { draftSlot, rescued, watchDraft } from "./draft.js";
 import { layoutEst, lineOf, sumOf, won, commas, qtyText, priceText, bizNoText, bizNoOk, readEst, readSaved, readSupplier, mergeSupplier, nextNo, itemFilled, estFilled, emptyBuyer, emptyItem, emptySupplier, dateLabel, TITLES, MAX_ITEMS, PAGE_W, type Est, type EstType, type Item, type Saved, type VatMode } from "./estimate-lib.js";
 import type { Mounted } from "./app.js";
 
@@ -39,9 +39,9 @@ export function mountEstimate(root: HTMLElement): Mounted {
   const slot = draftSlot<Est>({
     key: PREF.estDraft, now: () => est, read: readEst, filled: estFilled,
     rescue: (d) => {
-      const docs = readDocs();
-      if (docs.some((x) => JSON.stringify(x.est) === JSON.stringify(readEst(d)))) return;
-      if (writePref(PREF.estDocs, JSON.stringify([{ est: d, at: Date.now() }, ...docs.filter((x) => x.est.id !== d.id)]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
+      const docs = readDocs(), old = readEst(JSON.parse(JSON.stringify(d))), one = old && rescued(docs.map((x) => x.est), old);
+      if (!one) return;
+      if (writePref(PREF.estDocs, JSON.stringify([{ est: one, at: Date.now() }, ...docs]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
     },
     adopt: (d) => { est = d; fillForm(); changed(); slot.settle(); },
     fail: () => { if (!warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); } },

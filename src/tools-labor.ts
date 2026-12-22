@@ -8,7 +8,7 @@ import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
-import { draftSlot, watchDraft } from "./draft.js";
+import { draftSlot, rescued, watchDraft } from "./draft.js";
 import { PAGE_W, commas, priceText, won } from "./estimate-lib.js";
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
@@ -41,9 +41,9 @@ export function mountLabor(root: HTMLElement): Mounted {
   const slot = draftSlot<Labor>({
     key: PREF.laborDraft, now: () => doc, read: readLabor, filled: laborFilled,
     rescue: (d) => {
-      const docs = readDocs();
-      if (docs.some((x) => JSON.stringify(x.doc) === JSON.stringify(readLabor(d)))) return;
-      if (writePref(PREF.laborDocs, JSON.stringify([{ doc: d, at: Date.now() }, ...docs.filter((x) => x.doc.id !== d.id)]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
+      const docs = readDocs(), old = readLabor(JSON.parse(JSON.stringify(d))), one = old && rescued(docs.map((x) => x.doc), old);
+      if (!one) return;
+      if (writePref(PREF.laborDocs, JSON.stringify([{ doc: one, at: Date.now() }, ...docs]))) { renderDocs(); toast("다른 창에서 쓰던 문서는 저장한 문서에 넣었어요"); }
     },
     adopt: (d) => { doc = d; fillForm(); changed(); slot.settle(); },
     fail: () => { if (!warned) { warned = true; toast("이 브라우저에는 저장이 안 돼요. 창을 닫으면 쓰던 내용이 사라져요"); } },

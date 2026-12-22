@@ -1,6 +1,6 @@
 // 12-22: 탭을 둘 열어 두면 아무것도 안 고친 탭을 닫거나 가리기만 해도 다른 탭에서 쓰던 견적서 · 근로계약서가 옛 내용으로 덮였어요
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { draftSlot } from "../src/draft.js";
+import { draftSlot, rescued } from "../src/draft.js";
 
 interface D { id: string; text: string }
 const KEY = "t.draft";
@@ -53,4 +53,10 @@ test("한 탭에서 새 문서로 넘어갈 때는 저장 목록에 또 넣지 �
   const a = tab({ id: "a", text: "" });
   a.type("에이"); vi.runAllTimers(); a.s.doc = { id: "c", text: "" }; a.slot.keep();
   expect(a.s.rescued).toEqual([]);
+});
+test("저장 목록에 같은 문서의 다른 판이 있으면 덮지 않고 사본으로 넣고, 같은 내용은 또 넣지 않아요", () => {
+  const docs = [{ id: "x", text: "새판" }], one = rescued(docs, { id: "x", text: "옛판" })!;
+  expect(one.text).toBe("옛판"); expect(one.id).not.toBe("x");
+  expect(rescued([one, ...docs], { id: "x", text: "옛판" })).toBeNull();
+  expect(rescued(docs, { id: "y", text: "딴것" })?.id).toBe("y");
 });

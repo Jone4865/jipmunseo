@@ -58,3 +58,10 @@ export function watchDraft(d: Draft, keys: { draft: string; docs: string }, onDo
   window.addEventListener("storage", other);
   return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", hide); window.removeEventListener("storage", other); };
 }
+
+/** 밀려난 문서를 저장 목록 맨 앞에 — 같은 내용이 이미 있으면 null. 목록에 같은 문서의 다른 판이 있으면 그대로 두고 새 id 로 넣어요(어느 쪽이 새것인지 알 수 없어요) */
+export function rescued<T extends { id: string }>(docs: T[], d: T): T | null {
+  const text = (x: T): string => JSON.stringify({ ...x, id: "" });
+  if (docs.some((x) => text(x) === text(d))) return null;
+  return docs.some((x) => x.id === d.id) ? { ...d, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}` } : d;
+}
