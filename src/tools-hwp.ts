@@ -33,7 +33,8 @@ const LOW_MEMORY = ((navigator as Navigator & { deviceMemory?: number }).deviceM
 const savedDpi = (): HwpDpi => { const n = Number(readPref(PREF.hwpDpi)); return n === 200 || n === 300 ? n : 150; };
 
 const MSG = {
-  notHwp: "HWP·HWPX 파일이 아니에요. 확장자만 바뀐 다른 파일일 수 있어요.",
+  // 이름이 .hwp·.hwpx 가 아닌 파일에만 떠요(이름이 맞으면 hwpUnknown) — 예전 뒷말 '확장자만 바뀐 다른 파일일 수 있어요'는 PDF·사진을 넣은 사람에게 맞지 않았어요
+  notHwp: "HWP·HWPX 파일이 아니에요. PDF나 사진은 ‘모든 도구’에서 맞는 도구를 골라 주세요.",
   hwpUnknown: "HWP 파일로 보이지 않아요. 회사·기관 보안(DRM)이 걸린 문서이거나 파일이 깨졌을 수 있어요. 문서를 준 곳의 프로그램으로 열어 주세요.",
   empty: "빈 파일이에요.",
   tooBig: "100MB보다 큰 파일은 열지 않아요.",

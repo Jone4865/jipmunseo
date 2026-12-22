@@ -81,3 +81,19 @@ describe("응답 머리말", () => {
     expect(line).not.toMatch(/interest-cohort/);
   });
 });
+
+describe("서비스 QA 2차(2026-12-22)", () => {
+  it("첫 화면 제목 순서: h1 → 작업대(h2) → 도구 이름(h3)", () => {
+    const html = read("index.html");
+    expect(html).toMatch(/<h2 class="bench-title">작업대 · 쓸 도구를 고르세요<\/h2>/);
+    expect(html).not.toMatch(/<p class="bench-title">/);
+    // 모양은 클래스가 다 정해요(문단이던 때와 같게)
+    expect(read("public/css/style.css")).toMatch(/\.bench-title \{ margin: 0 0 20px; font-size: 14px; font-weight: 700;/);
+  });
+  it("HWP 보기에 PDF·사진을 넣었을 때: '확장자만 바뀐'이라고 하지 않고 갈 곳을 알려요", () => {
+    const src = read("src/tools-hwp.ts");
+    expect(src).toMatch(/notHwp: "HWP·HWPX 파일이 아니에요\. PDF나 사진은 ‘모든 도구’에서 맞는 도구를 골라 주세요\."/);
+    // 이름이 .hwp·.hwpx 인데 형식이 아니면 그대로 hwpUnknown
+    expect(src).toMatch(/isHwpName\(file\.name\) \? MSG\.hwpUnknown : MSG\.notHwp/);
+  });
+});
