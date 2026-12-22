@@ -246,6 +246,8 @@ export function dropzone({ accept, multiple = true, title: title0, sub: sub0, on
   const el = h("div", { class: "drop", tabindex: "0", role: "button", "aria-label": title },
     h("span", { html: ICONS.upload, style: "display:contents" }),
     h("div", { class: "drop-title" }, title),
+    // 판 전체가 단추지만 눌러도 된다는 표시가 점선뿐이었어요 — 흰 알약을 보이게 둬요(꾸밈, 낭독기는 판 이름을 읽어요)
+    h("span", { class: "drop-pick", "aria-hidden": "true" }, "파일 고르기"),
     sub ? h("div", { class: "drop-sub" }, sub) : null,
     input) as Dropzone;
   const pick = () => input.click();
