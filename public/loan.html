@@ -63,6 +63,12 @@
     .hw-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 0 32px; }
     .hw-desk { max-width: 480px; }
   }
+  /* 세로 태블릿: 그림이 글 아래 왼쪽에 붙고 오른쪽이 비었어요 → 넓은 화면처럼 나란히 */
+  @media (min-width: 660px) and (max-width: 820px) {
+    .hw-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; padding: 24px 0 40px; }
+    .hw-hero h1 { font-size: 2rem; }
+    .es-doc { width: 84%; padding: 14px 12px 30px; }
+  }
   @media (max-width: 600px) {
     .hw-fmts { grid-template-columns: minmax(0, 1fr); }
     .hw-desk { aspect-ratio: 4 / 3.3; }
