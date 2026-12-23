@@ -43,9 +43,10 @@ const mountEstimate = lazyMount(() => import("./tools-estimate.js").then((m) => 
 const mountLabor = lazyMount(() => import("./tools-labor.js").then((m) => m.mountLabor));
 const mountWage = lazyMount(() => import("./tools-wage.js").then((m) => m.mountWage));
 const mountFee = lazyMount(() => import("./tools-fee.js").then((m) => m.mountFee));
+const mountLoan = lazyMount(() => import("./tools-loan.js").then((m) => m.mountLoan));
 const MOUNTS: Record<string, (body: HTMLElement) => Mounted | void> = {
   "hwp-view": mountHwp, "pdf-merge": mountMerge, "pdf-split": mountSplit, "pdf-organize": mountOrganize, "pdf-compress": mountPdfCompress,
-  "estimate": mountEstimate, "labor": mountLabor, "wage": mountWage, "fee": mountFee, "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
+  "estimate": mountEstimate, "labor": mountLabor, "wage": mountWage, "fee": mountFee, "loan": mountLoan, "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
 };
 // 이름·설명은 tool-list.ts 한곳에(첫 화면 HTML 에도 빌드 때 그대로 들어가요)
 const TOOLS: Tool[] = TOOL_INFO.map((t) => ({ ...t, mount: MOUNTS[t.id] }));

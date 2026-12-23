@@ -134,6 +134,15 @@ export const ART: Record<string, string> = {
     <path ${S} d="M20.500 36.500 l3 3 l5 -6 M37.500 36.500 l3 3 l5 -6 M37.500 52 l3 3 l5 -6 M20.500 67.500 l3 3 l5 -6" stroke="var(--acc, #2563eb)"/>
     <circle cx="86" cy="62" r="17" fill="#fffdf7" stroke="var(--acc, #2563eb)" stroke-width="2.3"/>
     <path ${S} d="M77.500 56 l4 12 l4.500 -11 l4.500 11 l4 -12 M76 61.500 h20" stroke="var(--acc, #2563eb)"/>`,
+  // 서명한 종이와 달마다 줄어드는 막대 = 차용증 · 상환표
+  "loan": `
+    <path ${S} d="M16 12 H62 V78 H16 Z" fill="#fffdf7"/>
+    <path ${S} d="M28 22 h22" stroke="var(--acc, #2563eb)" stroke-width="3"/>
+    <path ${S} d="M24 34 h30 M24 42 h30 M24 50 h18" stroke-opacity=".6"/>
+    <path ${S} d="M26 67 c4 -9 7 -8 6 -2 c-1 5 4 1 6 -2 c2 -3 3 3 7 1 h8"/>
+    <path ${A} d="M72 34 h8 v44 h-8 z M85 48 h8 v30 h-8 z M98 63 h8 v15 h-8 z"/>
+    <path ${S} d="M72 34 h8 v44 h-8 z M85 48 h8 v30 h-8 z M98 63 h8 v15 h-8 z" stroke="var(--acc, #2563eb)"/>
+    <path ${S} d="M82 24 q16 4 21 27 m-5 -5 l5 5 l4 -7"/>`,
   // 창마다 불 켜진 건물과 고지서 = 관리비 나누기 · 고지서
   "fee": `
     <path ${S} d="M14 80 V14 h48 v66 M8 80 h104" />

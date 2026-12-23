@@ -1,5 +1,5 @@
 // 이 브라우저에 기억하는 것(localStorage) — 고른 값과 최근에 연 도구 이름. 넣은 파일의 이름·내용은 남기지 않아요.
-// 견적서 · 거래명세서(est*)와 근로계약서 · 임금명세서(labor*), 알바 근무 기록(wage*), 관리비 나누기(fee*)만 사용자가 적은 내용을 저장해요.
+// 견적서 · 거래명세서(est*)와 근로계약서 · 임금명세서(labor*), 알바 근무 기록(wage*), 관리비 나누기(fee*), 차용증(loan*)만 사용자가 적은 내용을 저장해요.
 // 처리방침 '이 브라우저에 기억하는 것'(public/privacy.html)과 맞춰요. 저장이 막힌 브라우저면 기본값으로 동작해요.
 
 export const PREF = {
@@ -11,6 +11,7 @@ export const PREF = {
   laborDocs: "jms.labor.docs", laborDraft: "jms.labor.draft", laborMe: "jms.labor.me",
   wageBook: "jms.wage.book",
   feeBook: "jms.fee.book",
+  loanBook: "jms.loan.book",
   recent: "jms.recent",
 } as const;
 

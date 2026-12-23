@@ -31,7 +31,7 @@ describe("묶음", () => {
 describe("도구 찾기", () => {
   it.each([
     ["주휴수당", "wage"], ["월급", "wage"], ["알바 월급", "wage"], ["누끼", "bg-remove"], ["배경 지우기", "bg-remove"], ["견적서", "estimate"], ["견적서를 쓰고 싶어요", "estimate"],
-    ["근로계약서", "labor"], ["임금명세서", "labor"], ["수도세", "fee"], ["관리비", "fee"], ["신분증", "id-mask"], ["주민번호 가리기", "id-mask"], ["워터마크", "id-mask"],
+    ["근로계약서", "labor"], ["임금명세서", "labor"], ["수도세", "fee"], ["관리비", "fee"], ["차용증", "loan"], ["가족간 차용증", "loan"], ["빌려준 돈", "loan"], ["상환 스케줄", "loan"], ["금전소비대차계약서", "loan"], ["계약서", "labor"], ["신분증", "id-mask"], ["주민번호 가리기", "id-mask"], ["워터마크", "id-mask"],
     ["hwp", "hwp-view"], ["HWP를 PDF로", "hwp-view"], ["한글파일", "hwp-view"], ["한글 파일", "hwp-view"], ["워드", "hwp-view"], ["pdf 합치기", "pdf-merge"], ["PDF합치기", "pdf-merge"],
     ["pdf 압축", "pdf-compress"], ["pdf 용량 줄이는 법", "pdf-compress"], ["사진 용량", "img-compress"], ["사진 압축", "img-compress"], ["사진 pdf", "img-to-pdf"], ["위치", "exif-clean"], ["회전", "pdf-organize"], ["나누기", "pdf-split"],
   ])("'%s' → %s", (q, id) => { expect(top(q)).toBe(id); });
@@ -55,14 +55,14 @@ describe("주소", () => {
     expect(toolForHash("관리비")).toBe("fee");
     for (const x of ["", "%E0%A4%A", "이력서", "tools", "drop-offer"]) expect(toolForHash(x), x).toBeNull();
   });
-  it("예전 주소 15개는 그대로예요", () => {
-    expect([...ids].sort()).toEqual(["bg-remove", "estimate", "exif-clean", "fee", "hwp-view", "id-mask", "img-compress", "img-to-pdf", "labor", "pdf-compress", "pdf-merge", "pdf-organize", "pdf-split", "pdf-to-img", "wage"]);
+  it("예전 주소는 그대로예요", () => {
+    expect([...ids].sort()).toEqual(["bg-remove", "estimate", "exif-clean", "fee", "hwp-view", "id-mask", "img-compress", "img-to-pdf", "labor", "loan", "pdf-compress", "pdf-merge", "pdf-organize", "pdf-split", "pdf-to-img", "wage"]);
     expect(read("src/app.ts")).toMatch(/history\.replaceState\(history\.state, "", `#\$\{id\}`\)/);
   });
 });
 
 describe("안내 페이지", () => {
-  const G: Record<string, string> = { hwp: "hwp-view", "pdf-merge": "pdf-merge", "pdf-compress": "pdf-compress", estimate: "estimate", labor: "labor", wage: "wage", fee: "fee" };
+  const G: Record<string, string> = { hwp: "hwp-view", "pdf-merge": "pdf-merge", "pdf-compress": "pdf-compress", estimate: "estimate", labor: "labor", wage: "wage", fee: "fee", loan: "loan" };
   it.each(Object.entries(G))("/%s: 모든 도구 · 묶음 · 같이 쓰는 도구 · 다른 안내", (page, tool) => {
     const html = read(`public/${page}.html`);
     expect(html).toContain('<a class="all" href="/#tools">모든 도구</a>');
