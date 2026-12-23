@@ -64,6 +64,24 @@ describe("달에 걸친 주 · 달마다 다른 조건", () => {
   });
 });
 
+describe("받는 날과 원천징수 비율", () => {
+  const net = (ym: string, payDate: string) => { const j = mk(ym, { ded: "biz", extra: "1000000", payDate }); return wageOf(j, ym).net; };
+  it("12월분을 1월에 받으면 2.2%, 적지 않으면 그달 말일로 봐요", () => {
+    expect([net("2026-12", ""), net("2026-12", "2026-12-31"), net("2026-12", "2027-01-01"), net("2027-01", ""), net("2027-01", "2026-12-31")]).toEqual([967000, 967000, 978000, 978000, 967000]);
+  });
+  it("받는 날은 다음 달로 이어받지 않고, 없던 옛 기록 · 깨진 날짜는 빈칸으로 읽어요", () => {
+    const j = mk("2026-12", { ded: "biz", payDate: "2026-12-31" }); expect(termsOf(j, "2027-01").payDate).toBe(""); expect(termsOf(j, "2027-01").ded).toBe("biz");
+    const read = (t: object) => readBook(JSON.stringify({ jobs: [{ id: "a", months: { "2026-12": t } }], cur: "a" }))!.jobs[0].months["2026-12"].payDate;
+    expect([read({ ded: "biz" }), read({ payDate: "2027-02-30" }), read({ payDate: 3 }), read({ payDate: "2027-01-10" })]).toEqual(["", "", "", "2027-01-10"]);
+  });
+  it("같은 지급일이면 임금명세서와 같은 금액", () => {
+    for (const payDate of ["2026-12-31", "2027-01-10", ""]) {
+      const p = payOf({ ...emptyLabor("a", "pay", "2026-12-22"), month: "2026-12", ded: "biz", payDate, extras: [{ name: "", amt: "1234567", free: false }] }), q = wageOf(mk("2026-12", { ded: "biz", payDate, extra: "1234567" }), "2026-12");
+      expect(q.cuts).toEqual(p.cuts);
+    }
+  });
+});
+
 describe("받은 돈과 차이", () => {
   const j = mk("2026-12", { week: "20" }, { "2026-12-08": day("10:00", "15:00") }), net = 10320 * 5 + 41280;
   const gap = (got: number | string) => gapOf({ ...j.months["2026-12"], got: String(got) }, wageOf(j, "2026-12"));

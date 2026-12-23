@@ -50,7 +50,7 @@ export const TOOL_FIND: Readonly<Record<string, ToolFind>> = {
   "estimate": { group: "g-make", words: "견적 견적서 거래명세서 거래명세표 명세표 납품 사업자 부가세 세금 인테리어", next: ["pdf-merge", "img-to-pdf", "labor"] },
   "labor": { group: "g-make", words: "근로 근로계약서 계약서 임금명세서 급여명세서 표준근로계약서 사장 직원 아르바이트 알바계약서 4대보험", next: ["wage", "id-mask", "estimate"] },
   "loan": { group: "g-make", words: "차용 차용증서 금전소비대차 금전소비대차계약서 빌린돈 빌려준돈 가족간차용증 무이자 상환 상환표 상환스케줄 원리금균등 원금균등 이자계산 대출이자 채무 채권 갚기", next: ["pdf-merge", "id-mask"] },
-  "wage": { group: "g-calc", words: "월급 급여 시급 주휴 주휴수당 알바비 알바월급 아르바이트 야간수당 최저임금 근무시간 근무표 계산기 3.3%", next: ["labor", "id-mask"] },
+  "wage": { group: "g-calc", words: "월급 급여 시급 주휴 주휴수당 알바비 알바월급 아르바이트 야간수당 최저임금 근무시간 근무표 계산기 3.3% 2.2%", next: ["labor", "id-mask"] },
   "fee": { group: "g-calc", words: "관리비 관리비고지서 고지서 수도세 수도요금 전기세 전기요금 공과금 다세대 총무 건물 세입자 계산기", next: ["pdf-to-img", "estimate"] },
   "id-mask": { group: "g-photo", words: "신분증 주민등록증 운전면허증 여권 민증 주민번호 모자이크 마스킹 제출용 사본 통장", next: ["img-to-pdf", "exif-clean", "img-compress"] },
   "img-compress": { group: "g-photo", words: "사진압축 사진용량 사진줄이기 사진크기 증명사진 용량 줄이기 kb heic jpg변환 png변환", next: ["exif-clean", "bg-remove", "img-to-pdf"] },

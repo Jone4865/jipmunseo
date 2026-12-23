@@ -10,8 +10,8 @@ import {
 /** 한 달의 조건. week 는 1주에 일하기로 정한 시간("20", "17.5") */
 export interface Terms {
   wage: string; week: string; holiday: number; five: boolean; ded: Deduct; ins: Record<Ins, boolean>;
-  /** 그달에만 드는 값: 고쳐 적은 공제 · 그 밖의 수당 · 받은 돈 */
-  ovr: Record<Ovr, string>; extra: string; got: string;
+  /** 그달에만 드는 값: 고쳐 적은 공제 · 그 밖의 수당 · 받은 돈 · 받는 날(사업소득 세율을 골라요. 비면 그달 말일) */
+  ovr: Record<Ovr, string>; extra: string; got: string; payDate: string;
 }
 export interface Job { id: string; name: string; months: Record<string, Terms>; days: Record<string, Day>; weeks: Record<string, boolean> }
 export interface Book { jobs: Job[]; cur: string }
@@ -19,7 +19,7 @@ export const MAX_JOBS = 10, MAX_DAYS = 4000;
 export const WAGE_TITLE = "근무 기록";
 export const DAY_KINDS: readonly [Kind, string][] = [["work", "근무"], ["holiday", "휴일근무"], ["paid", "유급휴가 · 유급휴일"], ["absent", "결근"]];
 
-export const emptyTerms = (): Terms => ({ wage: "", week: "", holiday: 0, five: false, ded: "none", ins: { np: true, hi: true, ei: true }, ovr: emptyOvr(), extra: "", got: "" });
+export const emptyTerms = (): Terms => ({ wage: "", week: "", holiday: 0, five: false, ded: "none", ins: { np: true, hi: true, ei: true }, ovr: emptyOvr(), extra: "", got: "", payDate: "" });
 export const emptyJob = (id: string): Job => ({ id, name: "", months: {}, days: {}, weeks: {} });
 export const jobFilled = (j: Job): boolean => !!j.name.trim() || Object.keys(j.days).length > 0 || Object.values(j.months).some((t) => t.wage || t.week || t.got);
 
@@ -27,7 +27,7 @@ export const jobFilled = (j: Job): boolean => !!j.name.trim() || Object.keys(j.d
 export function termsOf(j: Job, ym: string): Terms {
   if (j.months[ym]) return j.months[ym];
   const all = Object.keys(j.months).sort(), from = all.filter((m) => m < ym).at(-1) ?? all[0];
-  return from ? { ...structuredClone(j.months[from]), ovr: emptyOvr(), extra: "", got: "" } : emptyTerms();
+  return from ? { ...structuredClone(j.months[from]), ovr: emptyOvr(), extra: "", got: "", payDate: "" } : emptyTerms();
 }
 /** 그달을 고치기 전에 조건을 그달 것으로 굳혀요 */
 export const ownTerms = (j: Job, ym: string): Terms => (j.months[ym] ??= termsOf(j, ym));
@@ -44,7 +44,7 @@ export const minHours = (min: number): string => String(Math.round((min / 60) * 
 export function wageOf(j: Job, ym: string, until = ""): PaySum {
   const t = termsOf(j, ym), first = addDays(`${ym}-01`, -7), last = addDays(datesOf(ym).at(-1)!, 7);
   const days = Object.fromEntries(Object.entries(j.days).filter(([d]) => d >= first && d <= last && (!until || d <= until)));
-  const d = { ...emptyLabor(j.id, "pay", `${ym}-28`), month: ym, wage: t.wage, five: t.five, holiday: t.holiday, ded: t.ded, ins: t.ins, ovr: t.ovr, days, weeks: { ...j.weeks }, extras: t.extra ? [{ name: "그 밖의 수당", amt: t.extra, free: false }] : [] };
+  const d = { ...emptyLabor(j.id, "pay", `${ym}-28`), month: ym, payDate: t.payDate, wage: t.wage, five: t.five, holiday: t.holiday, ded: t.ded, ins: t.ins, ovr: t.ovr, days, weeks: { ...j.weeks }, extras: t.extra ? [{ name: "그 밖의 수당", amt: t.extra, free: false }] : [] };
   if (until) for (const w of payOf(d, { week: hoursMin(t.week) }).weeks) if (w.rest > until) d.weeks[w.key] = false;
   return payOf(d, { week: hoursMin(t.week) });
 }
@@ -79,7 +79,7 @@ function readTerms(raw: unknown): Terms {
   return {
     wage: priceText(str(r.wage)), week: hoursText(str(r.week)), holiday: Number.isInteger(H) && H >= 0 && H < 7 ? H : 0, five: r.five === true,
     ded: r.ded === "biz" || r.ded === "ins" ? r.ded : "none", ins: { np: ins.np !== false, hi: ins.hi !== false, ei: ins.ei !== false },
-    ovr: Object.fromEntries(OVR.map((k) => [k, priceText(str(o[k]))])) as Record<Ovr, string>, extra: priceText(str(r.extra)), got: priceText(str(r.got)),
+    ovr: Object.fromEntries(OVR.map((k) => [k, priceText(str(o[k]))])) as Record<Ovr, string>, extra: priceText(str(r.extra)), got: priceText(str(r.got)), payDate: isDate(str(r.payDate)) ? str(r.payDate) : "",
   };
 }
 function readJob(raw: unknown): Job | null {

@@ -1,6 +1,6 @@
 // 근로계약서 · 임금명세서의 계산 · 저장한 것 읽기 · 쪽 배치(DOM 없음 — test/labor.test.ts 가 봐요). 화면은 tools-labor.ts, 법정 값은 labor-rates.ts.
 // 시간은 모두 분(정수)으로 세고, 금액은 항목마다 시간을 다 더한 뒤 한 번만 원 단위로 맞춰요(명세서의 계산식과 금액이 어긋나지 않게).
-import { LAW, BIZ_TAX, LOCAL_TAX, RATES, ratesOf, pensionBounds } from "./labor-rates.js";
+import { LAW, BIZ_TAX, bizTaxOn, LOCAL_TAX, RATES, ratesOf, pensionBounds } from "./labor-rates.js";
 import { PAGE_W, PAGE_H, commas, won, wrapText, ellipsis, dateLabel, priceText, type Measure, type Op } from "./estimate-lib.js";
 
 export type LaborType = "contract" | "pay";
@@ -158,6 +158,17 @@ export function insOf(k: Ins | "lt", ym: string, base: number): number | null {
 export const careRatio = (care: number, health: number): number => Math.round((care * 10_000) / health);
 export const pct = (ppm: number): string => `${String(ppm / 10_000)}%`;
 
+/** 세율을 고르는 지급일. 적지 않았으면 그달 말일로 봐요 */
+export const paidOn = (d: Pick<Labor, "month" | "payDate">): string => (isDate(d.payDate) ? d.payDate : datesOf(d.month).at(-1)!);
+/** 소득세 + 지방소득세: '3.3%' */
+export const bizPct = (date: string): string => { const r = bizTaxOn(date); return pct(r + (r * LOCAL_TAX) / PPM); };
+/** 공제 칸 아래 안내: 지금 쓴 비율과 기준일, 바뀌는 날과 근거. field 는 지급일 칸의 이름 */
+export function bizNote(d: Pick<Labor, "month" | "payDate">, field: string): string {
+  const on = paidOn(d), r = bizTaxOn(on), now = BIZ_TAX.at(-1)!;
+  return `${dateLabel(on)} 지급 기준으로 ${bizPct(on)}예요(소득세 ${pct(r)} + 지방소득세 ${pct((r * LOCAL_TAX) / PPM)}).${isDate(d.payDate) ? "" : ` ‘${field}’ 칸이 비어 있어 그달 말일로 계산했어요.`}`
+    + ` ${dateLabel(now.from)}부터 지급하는 돈은 ${bizPct(now.from)}, 그 전에 지급하면 ${bizPct(addDays(now.from, -1))}예요(소득세법 제129조, ${dateLabel(now.from)} 시행). 의료보건 용역과 보험모집 · 방문판매 · 음료 배달 판매는 그 뒤에도 3.3%예요.`;
+}
+
 /**
  * o.week 를 주면 요일이 정해지지 않은 근무로 계산해요(알바생이 쓰는 근무 기록, wage-lib.ts): 1주 소정근로시간을 요일표 대신 받고,
  * 날마다 정한 시간이 없으니 하루 8시간 · 1주 정한 시간만 봐요. d.days 에 앞뒤 달 기록도 있어서 달에 걸친 주의 결근까지 세요.
@@ -212,8 +223,8 @@ export function payOf(d: Labor, o: { week?: number } = {}): PaySum {
   const cuts: Cut[] = [], r = ratesOf(d.month);
   const put = (key: Ovr, name: string, auto: number | null, how: string) => { const o = d.ovr[key]; cuts.push({ key, name, how: o ? "직접 적은 금액" : how, amount: o ? Number(o) : auto }); };
   if (d.ded === "biz") {
-    const tax = cut10(gross * BIZ_TAX, PPM);
-    cuts.push({ key: "bt", name: "소득세", how: `${won(gross)}원 × ${pct(BIZ_TAX)}`, amount: tax }, { key: "bl", name: "지방소득세", how: `소득세 × ${pct(LOCAL_TAX)}`, amount: cut10(tax * LOCAL_TAX, PPM) });
+    const rate = bizTaxOn(paidOn(d)), tax = cut10(gross * rate, PPM);
+    cuts.push({ key: "bt", name: "소득세", how: `${won(gross)}원 × ${pct(rate)}`, amount: tax }, { key: "bl", name: "지방소득세", how: `소득세 × ${pct(LOCAL_TAX)}`, amount: cut10(tax * LOCAL_TAX, PPM) });
   }
   if (d.ded === "ins") {
     const B = `${won(base)}원 × `, half = (x: number | null | undefined) => (x ? pct(x / 2) : "");

@@ -12,7 +12,7 @@ import { draftSlot, rescued, watchDraft } from "./draft.js";
 import { PAGE_W, commas, priceText, tooLong, INT_MAX, won } from "./estimate-lib.js";
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
-  layoutLabor, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, moveMonthDay, monthLabel, shortDate, isMinor, breakText,
+  layoutLabor, bizNote, bizPct, paidOn, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, moveMonthDay, monthLabel, shortDate, isMinor, breakText,
   readLabor, readSaved, readBoss, emptyLabor, emptyBoss, emptyOvr, laborFilled, payStartFrom, TITLES, DOW, WEEK, CINS, KIND_LABEL, MAX_EXTRA,
   type Deduct, type Extra, type Ins, type Kind, type Labor, type LaborType, type Ovr, type PaySum, type Saved,
 } from "./labor-lib.js";
@@ -21,9 +21,8 @@ import type { Mounted } from "./app.js";
 const today = (): string => kstDateLabel().replace(/\./g, "-");
 const newId = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const NO_STORE = "이 브라우저에 저장하지 못했어요. 시크릿 창이거나 저장 공간이 가득 찼을 수 있어요. PDF로 받아 두세요.";
-const DED_HINT: Record<Deduct, string> = {
+const DED_HINT: Record<Exclude<Deduct, "biz">, string> = {
   none: "떼는 금액 없이 지급액만 나와요.",
-  biz: "사업소득에 쓰는 비율이에요(소득세 3% + 지방소득세 0.3%). 근로계약을 맺고 받는 임금은 근로소득이라 세금 계산 방법이 달라요.",
   ins: "보험료는 이 달 과세 지급액으로 계산한 근로자 몫이에요. 고지서 금액과 다르면 고지서대로 고쳐 적어 주세요.",
 };
 const readDocs = (): Saved[] => readSaved(readPref(PREF.laborDocs));
@@ -172,7 +171,7 @@ export function mountLabor(root: HTMLElement): Mounted {
     const had = who.name.trim() ? readDocs().find((x) => x.doc.type === "pay" && x.doc.month === month && x.doc.w.name === who.name && x.doc.w.birth === who.birth) : undefined;
     if (had) { doc = had.doc; toast(`저장한 ${monthLabel(month)} 명세서를 열었어요`); }
     else if (own) { doc = nextPay(doc, n); toast(`${was} 명세서는 저장 목록에 있어요`); }
-    else doc.month = month;
+    else { doc.month = month; doc.payDate = moveMonthDay(doc.payDate, n); } // 지급일이 지난달에 남으면 사업소득 세율이 틀려요
     keepDraft(); fillForm(); changed();
   }
   const monthRow = h("div", { class: "lb-month" }, h("button", { type: "button", class: "btn sm", "aria-label": "이전 달", onclick: () => goMonth(-1) }, "이전"), monthB, h("button", { type: "button", class: "btn sm", "aria-label": "다음 달", onclick: () => goMonth(1) }, "다음"));
@@ -252,7 +251,7 @@ export function mountLabor(root: HTMLElement): Mounted {
   const payPanel = panel("지급", grid(field("임금 지급일", () => doc.payDate, (v) => { doc.payDate = v; }, { type: "date" })), payLines, extraList("extras", "예) 식대, 교통비", "수당 더하기"));
 
   const dedHint = h("div", { class: "hint" });
-  const dedSeg = seg<Deduct>([{ value: "none", label: "없음" }, { value: "ins", label: "4대보험" }, { value: "biz", label: "3.3%" }], doc.ded, (v) => { doc.ded = v; changed(); });
+  const dedSeg = seg<Deduct>([{ value: "none", label: "없음" }, { value: "ins", label: "4대보험" }, { value: "biz", label: bizPct(paidOn(doc)) }], doc.ded, (v) => { doc.ded = v; changed(); });
   const OV: [Ovr, string, Ins | null][] = [["np", "국민연금", "np"], ["hi", "건강보험", "hi"], ["lt", "장기요양보험", "hi"], ["ei", "고용보험", "ei"], ["it", "소득세", null], ["lit", "지방소득세", null]];
   const ovIn = {} as Record<Ovr, HTMLInputElement>;
   const insBox = h("div", {}, h("div", { class: "lb-checks" }, check("국민연금", () => doc.ins.np, (v) => { doc.ins.np = v; }), check("건강보험 · 장기요양", () => doc.ins.hi, (v) => { doc.ins.hi = v; }), check("고용보험", () => doc.ins.ei, (v) => { doc.ins.ei = v; })),
@@ -377,7 +376,8 @@ export function mountLabor(root: HTMLElement): Mounted {
       const pair = (k: string, how: string, v: string) => h("div", {}, h("dt", {}, k, how ? h("small", {}, how) : null), h("dd", {}, v));
       payLines.replaceChildren(...sum.lines.map((l) => pair(l.name, l.how, `${won(l.amount)}원`)), pair("지급 합계", "", `${won(sum.gross)}원`));
       cutLines.replaceChildren(...sum.cuts.map((c) => pair(c.name, c.amount === null ? "" : c.how, c.amount === null ? "적어 주세요" : `${won(c.amount)}원`)), pair("공제 합계", "", `${won(sum.cutSum)}원`));
-      dedHint.textContent = DED_HINT[doc.ded]; insBox.hidden = doc.ded !== "ins";
+      dedSeg.lastElementChild!.textContent = bizPct(paidOn(doc));
+      dedHint.textContent = doc.ded === "biz" ? `${bizNote(doc, "임금 지급일")} 근로계약을 맺고 받는 임금은 근로소득이라 세금 계산 방법이 달라요.` : DED_HINT[doc.ded]; insBox.hidden = doc.ded !== "ins";
       OV.forEach(([k, , g]) => {
         const c = sum.cuts.find((x) => x.key === k), off = !!g && !doc.ins[g], auto = payOf({ ...doc, ovr: { ...doc.ovr, [k]: "" } }).cuts.find((x) => x.key === k)?.amount;
         ovIn[k].disabled = off; ovIn[k].placeholder = off || (g && c?.amount === null) ? "" : won(auto ?? 0);

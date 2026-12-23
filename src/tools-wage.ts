@@ -9,7 +9,7 @@ import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import { PREF, readPref, writePref } from "./prefs.js";
 import { PAGE_W, commas, priceText, tooLong, INT_MAX, won } from "./estimate-lib.js";
 import { ratesOf } from "./labor-rates.js";
-import { belowMin, breakText, spanOf, hm, datesOf, dowOf, shiftMonth, monthLabel, shortDate, isDate, worked, DOW, WEEK, type Day, type Deduct, type Ins, type Kind, type Ovr, type PaySum } from "./labor-lib.js";
+import { belowMin, bizNote, bizPct, paidOn, breakText, spanOf, hm, datesOf, dowOf, shiftMonth, monthLabel, shortDate, isDate, worked, DOW, WEEK, type Day, type Deduct, type Ins, type Kind, type Ovr, type PaySum } from "./labor-lib.js";
 import {
   wageOf, termsOf, ownTerms, gapOf, fillDays, guessTime, hoursText, hoursMin, minHours, emptyJob, jobFilled, readBook, mergeBook, layoutWage, DAY_KINDS, MAX_JOBS, WAGE_TITLE,
   type Book, type Job, type Terms,
@@ -19,9 +19,8 @@ import type { Mounted } from "./app.js";
 const today = (): string => kstDateLabel().replace(/\./g, "-");
 const newId = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const blankBook = (): Book => { const j = emptyJob(newId()); return { jobs: [j], cur: j.id }; };
-const DED_HINT: Record<Deduct, string> = {
+const DED_HINT: Record<Exclude<Deduct, "biz">, string> = {
   none: "떼는 금액 없이 계산해요.",
-  biz: "3.3%를 떼고 받을 때 골라요(소득세 3% + 지방소득세 0.3%).",
   ins: "보험료는 이 달 급여로 계산한 근로자 몫이에요. 명세서에 적힌 금액이 다르면 그대로 옮겨 적어 주세요.",
 };
 
@@ -57,9 +56,9 @@ export function mountWage(root: HTMLElement): Mounted {
 
   /* ───── 칸 ───── */
   const syncs: (() => void)[] = [];
-  interface FieldOpt { ph?: string; max?: number; mode?: string; fmt?: (s: string) => string; money?: boolean; cls?: string }
+  interface FieldOpt { ph?: string; max?: number; mode?: string; fmt?: (s: string) => string; money?: boolean; cls?: string; type?: string }
   function field(label: string, get: () => string, set: (v: string) => void, o: FieldOpt = {}): HTMLLabelElement {
-    const inp = h("input", { class: `input${o.money ? " est-num" : ""}`, type: "text", placeholder: o.ph, maxlength: String(o.max ?? 40), inputmode: o.money ? "numeric" : o.mode, autocomplete: "off", enterkeyhint: "next" });
+    const inp = h("input", { class: `input${o.money ? " est-num" : ""}`, type: o.type || "text", placeholder: o.ph, maxlength: String(o.max ?? 40), inputmode: o.money ? "numeric" : o.mode, autocomplete: "off", enterkeyhint: "next" });
     const show = () => (o.money && get() ? commas(get()) : get());
     inp.addEventListener("input", () => {
       if (o.money && tooLong(inp.value, "price")) { inp.value = get(); toast(`금액은 ${INT_MAX.price}자리까지 적을 수 있어요`); return; }
@@ -117,13 +116,14 @@ export function mountWage(root: HTMLElement): Mounted {
   const jobPanel = panel("일하는 곳", grid(jobPick, jobNameF), allNote, h("div", { class: "row wg-jobs" }, addJob, delJob));
 
   /* ───── 급여 조건 ───── */
-  const T = <K extends "wage" | "week" | "extra" | "got">(k: K, label: string, o: FieldOpt) => field(label, () => terms()[k], (v) => edit((_, t) => { t()[k] = v; }), o);
+  const T = <K extends "wage" | "week" | "extra" | "got" | "payDate">(k: K, label: string, o: FieldOpt) => field(label, () => terms()[k], (v) => edit((_, t) => { t()[k] = v; }), o);
   const restSel = h("select", { class: "input" }, WEEK.map((i) => h("option", { value: String(i) }, `${DOW[i]}요일`)));
   restSel.addEventListener("change", () => edit((_, t) => { t().holiday = Number(restSel.value); }));
   syncs.push(() => { restSel.value = String(terms().holiday); });
   const wageNote = note("warn"), weekNote = note();
   const dedHint = h("div", { class: "hint" }), insNote = note("warn");
-  const dedSeg = seg<Deduct>([{ value: "none", label: "없음" }, { value: "ins", label: "4대보험" }, { value: "biz", label: "3.3%" }], "none", (v) => edit((_, t) => { t().ded = v; }));
+  const dedSeg = seg<Deduct>([{ value: "none", label: "없음" }, { value: "ins", label: "4대보험" }, { value: "biz", label: bizPct(paidOn({ month: ym, payDate: "" })) }], "none", (v) => edit((_, t) => { t().ded = v; }));
+  const PAY_DAY = "받는 날", payDayF = T("payDate", PAY_DAY, { type: "date" }), payDayBox = grid(payDayF);
   const OV: [Ovr, string, Ins | null][] = [["np", "국민연금", "np"], ["hi", "건강보험", "hi"], ["lt", "장기요양보험", "hi"], ["ei", "고용보험", "ei"], ["it", "소득세", null], ["lit", "지방소득세", null]];
   const ovIn = {} as Record<Ovr, HTMLInputElement>;
   const insOn = (k: Ins, label: string) => check(label, () => terms().ins[k], (v) => edit((_, t) => { t().ins[k] = v; }));
@@ -135,7 +135,7 @@ export function mountWage(root: HTMLElement): Mounted {
     grid(T("wage", "시급(원)", { money: true, ph: "0", max: 14 }), T("week", "1주에 정한 시간", { mode: "decimal", ph: "예) 20", max: 6, fmt: hoursText }), h("label", { class: "est-f" }, h("span", {}, "주휴일"), restSel)), wageNote, weekNote,
     check("상시 근로자 5명 이상 사업장", () => terms().five, (v) => edit((_, t) => { t().five = v; })),
     h("p", { class: "hint", style: "margin:0 0 14px" }, "5명 이상이면 하루 8시간이나 1주에 정한 시간을 넘긴 시간, 밤 10시~아침 6시, 휴일근무에 50%를 더해요. 그날 정한 시간보다 더 일한 것은 1주에 정한 시간을 넘길 때만 연장으로 세요."),
-    h("div", { class: "opt est-vat" }, h("span", { class: "lbl" }, "떼는 돈"), dedSeg, dedHint), insNote, insBox,
+    h("div", { class: "opt est-vat" }, h("span", { class: "lbl" }, "떼는 돈"), dedSeg, payDayBox, dedHint), insNote, insBox,
     h("p", { class: "hint" }, "조건은 달마다 따로 저장돼요. 시급이 오른 달에서 고치면 지난달 금액은 그대로예요."));
 
   /* ───── 달력 ───── */
@@ -296,7 +296,9 @@ export function mountWage(root: HTMLElement): Mounted {
     const low = belowMin(wage, `${ym}-01`, `${ym}-28`);
     setNote(wageNote, [low && `${low.year}년 최저임금 ${won(low.min)}원보다 ${won(low.min - wage)}원 낮아요.`, !ratesOf(ym) && `${ym.slice(0, 4)}년 최저임금과 보험료율은 넣지 않았어요.`]);
     setNote(weekNote, [!sum.week ? "1주에 정한 시간은 계약서에 적힌 시간이에요. 적으면 주휴수당을 계산해요." : sum.rest ? `주휴수당은 한 주에 ${hm(sum.rest)} 치예요${wage ? `(${won(Math.ceil((wage * sum.rest) / 60))}원)` : ""}.` : "1주에 정한 시간이 15시간 미만이면 주휴수당이 없어요(근로기준법 제18조제3항).", sum.rest > 0 && REST_ABSENT_NOTE]);
-    dedHint.textContent = DED_HINT[t.ded]; insBox.hidden = t.ded !== "ins";
+    const due = { month: ym, payDate: t.payDate };
+    dedSeg.lastElementChild!.textContent = bizPct(paidOn(due)); payDayBox.hidden = t.ded !== "biz";
+    dedHint.textContent = t.ded === "biz" ? bizNote(due, PAY_DAY) : DED_HINT[t.ded]; insBox.hidden = t.ded !== "ins";
     if (t.ded === "ins") {
       const auto = wageOf({ ...j, months: { ...j.months, [ym]: { ...t, ovr: { np: "", hi: t.ovr.hi, lt: "", ei: "", it: t.ovr.it, lit: "" } } } }, ym), autoHi = wageOf({ ...j, months: { ...j.months, [ym]: { ...t, ovr: { ...t.ovr, hi: "" } } } }, ym);
       OV.forEach(([k, , g]) => { const off = !!g && !t.ins[g], a = (k === "hi" ? autoHi : auto).cuts.find((c) => c.key === k)?.amount; ovIn[k].disabled = off; ovIn[k].placeholder = off || a === null ? "" : won(a ?? 0); });

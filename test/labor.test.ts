@@ -2,10 +2,10 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import {
-  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, careRatio, isMinor, shiftMonth, moveMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, payStartFrom, layoutContract, layoutPay,
+  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, bizNote, bizPct, paidOn, careRatio, isMinor, shiftMonth, moveMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, payStartFrom, layoutContract, layoutPay,
   type Labor, type Shift,
 } from "../src/labor-lib.js";
-import { RATES, PENSION_BOUNDS, ratesOf } from "../src/labor-rates.js";
+import { RATES, PENSION_BOUNDS, ratesOf, bizTaxOn } from "../src/labor-rates.js";
 import { PAGE_W, PAGE_H, type Op } from "../src/estimate-lib.js";
 
 const sh = (s: string, e: string, b = "0"): Shift => ({ on: true, s, e, b });
@@ -121,9 +121,25 @@ describe("공제", () => {
     d.ovr.ei = "9000"; expect(payOf(d).missing).toEqual([]); expect(cut(d, "ei")).toBe(9000);
     d.ovr.ei = ""; d.ins.ei = false; expect(payOf(d).missing).toEqual([]); expect(cut(d, "ei")).toBeUndefined();
   });
-  it("3.3% 는 3% 와 그 10% 로 나누고 10원 미만을 버려요", () => {
+  it("3.3%(2026년 지급) 는 3% 와 그 10% 로 나누고 10원 미만을 버려요", () => {
     const d = mk({}, { ded: "biz", extras: [{ name: "", amt: "1234567", free: false }] });
     expect([cut(d, "bt"), cut(d, "bl"), payOf(d).net]).toEqual([37030, 3700, 1234567 - 40730]);
+  });
+  it("사업소득 원천징수는 일한 달이 아니라 지급일로 갈려요(2027-01-01 부터 2.2%)", () => {
+    const cutOf = (month: string, payDate: string) => { const s = payOf(mk({}, { ded: "biz", month, payDate, extras: [{ name: "", amt: "1234567", free: false }] })); return s.cuts.map((c) => c.amount); };
+    const old = [37030, 3700], cur = [24690, 2460];
+    expect([bizTaxOn("2026-12-31"), bizTaxOn("2027-01-01"), bizTaxOn("2020-05-01"), bizTaxOn("2030-01-01")]).toEqual([30_000, 20_000, 30_000, 20_000]);
+    expect(cutOf("2026-12", "2026-12-31")).toEqual(old); expect(cutOf("2026-12", "2027-01-01")).toEqual(cur); expect(cutOf("2026-12", "2027-01-10")).toEqual(cur);
+    expect(cutOf("2027-01", "2026-12-31")).toEqual(old); expect(cutOf("2027-01", "2027-01-31")).toEqual(cur);
+    // 지급일이 비거나 깨졌으면 그달 말일
+    expect(cutOf("2026-12", "")).toEqual(old); expect(cutOf("2027-01", "")).toEqual(cur); expect(paidOn({ month: "2028-02", payDate: "2028-02-30" })).toBe("2028-02-29");
+  });
+  it("원천징수 비율 이름과 안내도 지급일을 따라가고, 4대보험은 일한 달 그대로예요", () => {
+    expect([bizPct("2026-12-31"), bizPct("2027-01-01")]).toEqual(["3.3%", "2.2%"]);
+    const a = bizNote({ month: "2026-12", payDate: "" }, "받는 날"), b = bizNote({ month: "2026-12", payDate: "2027-01-10" }, "받는 날");
+    expect(a).toContain("2026년 12월 31일 지급 기준으로 3.3%"); expect(a).toContain("말일로 계산했어요"); expect(b).toContain("2027년 1월 10일 지급 기준으로 2.2%예요(소득세 2% + 지방소득세 0.2%)"); expect(b).not.toContain("말일"); expect(b).toContain("소득세법 제129조, 2027년 1월 1일 시행");
+    const ins = (payDate: string) => payOf(mk(week5("10:00", "14:00"), { ded: "ins", payDate })).cuts; expect(ins("2027-01-10")).toEqual(ins("2026-12-31"));
+    expect(fs.readFileSync("src/tools-labor.ts", "utf8")).toContain("doc.month = month; doc.payDate = moveMonthDay(doc.payDate, n);"); // 달을 옮길 때 지급일도 같이
   });
   it("비과세는 보험료에서 빼고, 고쳐 적은 건강보험료로 장기요양을 계산해요. 지방소득세는 소득세의 10%", () => {
     const d = mk({}, { ded: "ins", extras: [{ name: "수당", amt: "1000000", free: false }, { name: "식대", amt: "200000", free: true }] });

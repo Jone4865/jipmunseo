@@ -54,8 +54,20 @@ export const LAW = {
 // 주휴 시간 = 4주 소정근로시간 ÷ 통상근로자의 소정근로일수(20일) = 1주 소정근로시간 ÷ 5, 8시간까지 — 고용노동부 답변
 //   https://www.moel.go.kr/minwon/fastcounsel/fastcounselView.do?inetDcssMngId=202405290948262770617 (하루 9.5시간 주 2일 → 3.8시간)
 
-/** 사업소득 원천징수 3%(소득세법 제129조제1항제3호)와 그 10%인 개인지방소득세(지방세법 제103조의13) */
-export const BIZ_TAX = 30_000, LOCAL_TAX = 100_000;
+/**
+ * 원천징수대상 사업소득의 소득세율(소득세법 제129조제1항제3호)을 지급일로 나눈 표예요. 일한 달이 아니라 지급하는 날로 골라요.
+ *  - 2027-01-01 부터 3% → 2%: 법률 제22151호(2026-12-22 공포) 부칙 제1조(2027-01-01 시행) · 제16조(시행 뒤 소득을 지급하는 경우부터).
+ *    확인 2026-12-23 https://www.law.go.kr/LSW/lsRvsDocInfoR.do?lsiSeq=292829
+ *  - 의료보건 용역, 보험모집 · 방문판매 · 음료 계약배달 판매는 2027년에도 3% 예요(같은 호 가목 · 나목). 이 도구는 직종을 묻지 않고 안내만 해요.
+ */
+export const BIZ_TAX: { from: string; rate: number }[] = [
+  { from: "", rate: 30_000 },
+  { from: "2027-01-01", rate: 20_000 },
+];
+/** 지급일(YYYY-MM-DD)의 사업소득 원천징수세율 */
+export const bizTaxOn = (date: string): number => BIZ_TAX.findLast((x) => date >= x.from)!.rate;
+/** 개인지방소득세: 원천징수하는 소득세의 10%(지방세법 제103조의13) */
+export const LOCAL_TAX = 100_000;
 
 export const ratesOf = (ym: string): YearRates | null => RATES[Number(ym.slice(0, 4))] ?? null;
 export const pensionBounds = (ym: string) => PENSION_BOUNDS.find((b) => ym >= b.from && ym <= b.to) ?? null;
