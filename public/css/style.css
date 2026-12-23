@@ -8,8 +8,8 @@
   --radius: 10px;
 }
 /* fonts:start — dev/fonts.mjs 가 써요(손으로 고치지 않아요). JL Sans = Pretendard 1.3.9(OFL 1.1)를 줄인 판(예약 이름 때문에 이름을 바꿨어요) */
-@font-face{font-family:"JL Sans";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans.5a153c6152.woff2) format("woff2")}
-@font-face{font-family:"JL Sans Ko";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans-ko.a24007ceb3.woff2) format("woff2");unicode-range:U+A1-17F,U+3131-318E,U+AC00-D7A3}
+@font-face{font-family:"JL Sans";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans.5326661660.woff2) format("woff2")}
+@font-face{font-family:"JL Sans Ko";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans-ko.0065200bdd.woff2) format("woff2");unicode-range:U+A1-17F,U+3131-318E,U+AC00-D7A3}
 /* fonts:end */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -102,12 +102,13 @@ h1 { font-size: clamp(40px, 6.4vw, 68px); line-height: 1.08; margin: 0 0 18px; l
 .tool-item:focus-visible { transform: translateY(-3px); box-shadow: 0 1px 2px rgba(31,29,26,.08), 0 18px 26px -12px rgba(0,0,0,.5); }
 @media (hover: hover) { .tool-item:hover { transform: translateY(-3px); box-shadow: 0 1px 2px rgba(31,29,26,.08), 0 18px 26px -12px rgba(0,0,0,.5); } }
 @media (hover: hover) { .tool-item:hover h3 { color: var(--acc-ink); } }
-/* 같은 카드가 줄지어 있지 않게: 칸 넓이와 그림 위치를 다르게 (13개: 7+5 / 4+3+5 / 4+4+4 / 4+4+4 / 6+6) */
+/* 같은 카드가 줄지어 있지 않게: 칸 넓이와 그림 위치를 다르게 (15개: 7+5 / 4+3+5 / 4+4+4 / 4+4+4 뒤 6+6 / 6+6) */
 .tool-item:nth-child(1) { grid-column: span 7; }
 .tool-item:nth-child(2), .tool-item:nth-child(5) { grid-column: span 5; }
 .tool-item:nth-child(4) { grid-column: span 3; grid-template-columns: minmax(0, 1fr); }
 .tool-item:nth-child(4) .art { grid-row: auto; }
 .tool-item:nth-child(3), .tool-item:nth-child(6), .tool-item:nth-child(7), .tool-item:nth-child(n + 8) { grid-column: span 4; }
+.tool-item:nth-child(n + 12) { grid-column: span 6; }
 .tool-item:nth-child(1), .tool-item:nth-child(6) { background: #eef3ff; }
 /* 첫 화면에 떨어뜨린 파일로 쓸 도구 고르기 */
 .drop-offer { margin: -6px 0 20px; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -509,6 +510,37 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 .wg-edit .btn { min-height: 44px; }
 .wg .lb-note.wg-gap { color: var(--ink); font-weight: 650; }
 
+/* ───────── 관리비 나누기(tools-fee.ts) — 칸은 .est · .lb 를 같이 써요 ───────── */
+.fe-unit { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.fe-unit:first-child { border-top: 0; }
+.fe-ppl { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted); }
+.fe-ppl .input { min-width: 0; color: var(--ink); }
+.fe-unit .btn { min-height: 44px; }
+.fe-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 10px; }
+.fe-more { margin-top: 14px; }
+.fe-more .lbl { display: block; font-size: 14px; font-weight: 750; margin-bottom: 6px; }
+.fe-presets .btn { min-height: 44px; }
+.fe-item > * { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+.fe-item > .fe-name, .fe-item > .fe-way { grid-column: span 3; }
+.fe-meter { display: grid; grid-template-columns: minmax(52px, auto) repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.fe-meter .input { padding-inline: 8px; }
+.fe-h { font-size: 13px; font-weight: 700; color: var(--muted); text-align: right; }
+.fe-h:first-child { text-align: left; }
+.fe-l { font-size: 14px; font-weight: 700; max-width: 92px; overflow-wrap: anywhere; }
+.fe-meter .fe-bad { border-color: var(--bad); }
+.fe-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.fe-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.fe-pay small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.fe-pay strong { font-size: 17px; white-space: nowrap; }
+.fe-view { margin-bottom: 12px; }
+@media (max-width: 480px) {
+  .fe-unit { grid-template-columns: minmax(0, 1fr) 84px; }
+  .fe-unit .btn { justify-self: end; }
+  .fe-item > .fe-name, .fe-item > .fe-way { grid-column: 1 / -1; }
+  .fe-pay > div { display: contents; }
+  .fe-pay small { grid-column: 1 / -1; grid-row: 2; }
+}
+
 @media print {
   .hwp-noprint .hwp-stage { display: none !important; }
   .hwp-noprint .hwp-print-note { display: block; font-size: 16px; color: #000; }
@@ -521,6 +553,7 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
   .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tool-item:nth-child(n) { grid-column: auto; grid-template-columns: 112px minmax(0, 1fr); }
   .tool-item:nth-child(n) .art { grid-row: 1 / span 2; }
+  .tool-item:nth-child(15) { grid-column: 1 / -1; } /* 두 줄 칸에서 홀로 남는 마지막 칸 */
   .trust { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .slip { margin-top: 0; max-width: 420px; }
 }

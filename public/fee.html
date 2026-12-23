@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 검색용 안내 페이지(/fee). 도구 코드는 싣지 않아요 — 단추는 /#fee 링크예요(파일을 고르지 않는 도구라 guide-page.js 가 없어요) -->
+<title>빌라 관리비 나누기 · 관리비 고지서 만들기 | 집문서</title>
+<meta name="description" content="수도요금과 공용 전기, 청소비를 세대 수 · 사람 수 · 계량기 사용량으로 나눠요. 게시판에 붙일 표와 세대별 고지서를 PDF로 만들고 단톡방 글을 복사해요. 가입 없이 무료예요.">
+<link rel="canonical" href="https://jipmunseo.pages.dev/fee">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"집문서","item":"https://jipmunseo.pages.dev/"},{"@type":"ListItem","position":2,"name":"관리비 나누기 · 고지서","item":"https://jipmunseo.pages.dev/fee"}]}</script>
+<meta name="theme-color" content="#f6f1e7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집문서">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://jipmunseo.pages.dev/fee">
+<meta property="og:title" content="빌라 관리비 나누기 · 관리비 고지서 만들기 | 집문서">
+<meta property="og:description" content="수도요금과 공용 전기, 청소비를 세대별로 나누고, 게시용 표와 세대별 고지서를 PDF로 만들어요.">
+<meta property="og:image" content="https://jipmunseo.pages.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  .hw-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 30px 0 44px; }
+  .hw-hero h1 { font-size: clamp(36px, 5.6vw, 60px); }
+  .hw-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .hw-desk { aspect-ratio: 5 / 4; overflow: hidden; }
+  .hw-sec { padding: 8px 0 44px; }
+  .hw-sec h2 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; line-height: 1.3; }
+  .hw-sec > p { color: var(--muted); margin: 0 0 18px; max-width: 720px; }
+  .hw-fmts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .hw-fmt { padding: 18px 18px 16px; }
+  .hw-fmt h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
+  .hw-fmt .k { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; border: 1.5px solid var(--line2); color: var(--muted); margin-bottom: 8px; }
+  .hw-fmt .k.shape { border-color: var(--acc); color: var(--acc-ink); }
+  .hw-fmt p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .hw-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .hw-two .note h2 { font-size: 22px; }
+  .hw-two ul { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.8; }
+  .hw-two li b { color: var(--ink); }
+  .hw-faq details { background: var(--sheet); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 10px; }
+  .hw-faq summary { cursor: pointer; padding: 14px 18px; font-weight: 750; min-height: 44px; list-style-position: inside; }
+  .hw-faq details p { margin: 0; padding: 0 18px 16px; color: var(--muted); line-height: 1.75; }
+  /* 매트 위: 세대별 고지서 한 장 */
+  .es-doc { position: absolute; left: 50%; top: 9%; width: 62%; translate: -50% 0; padding: 18px 18px 40px; font-size: 12px; }
+  .es-doc b.t { display: block; text-align: center; font-size: 20px; letter-spacing: .3em; margin: 0 0 10px; }
+  .es-doc .sum { display: flex; justify-content: space-between; background: var(--acc-soft); color: var(--acc-ink); font-weight: 800; padding: 6px 8px; margin-bottom: 8px; }
+  .es-doc table { width: 100%; border-collapse: collapse; }
+  .es-doc :is(th, td) { border: 1px solid var(--line2); padding: 5px 6px; text-align: right; font-weight: 500; }
+  .es-doc th { background: #f4f2ee; font-weight: 750; text-align: center; }
+  .es-doc td:first-child { text-align: left; }
+  @media (max-width: 900px) {
+    .hw-fmts { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .hw-two { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .hw-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 0 32px; }
+    .hw-desk { max-width: 480px; }
+  }
+  @media (max-width: 600px) {
+    .hw-fmts { grid-template-columns: minmax(0, 1fr); }
+    .hw-desk { aspect-ratio: 4 / 3.3; }
+    .hw-cta .btn { flex: 1 1 auto; }
+    .es-doc { width: 84%; padding: 14px 12px 30px; }
+    .hw-sec h2 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="38" height="38"><span>집문서<small>서류 파일 도구</small></span></a>
+    <div class="links"><a href="/#tools">모든 도구</a><a href="/privacy">개인정보 처리방침</a></div>
+  </nav>
+
+  <main>
+    <header class="hw-hero">
+      <div>
+        <h1><span class="marker">빌라 관리비</span><br>나누기</h1>
+        <p class="lead">고지서 총액을 적으면 세대마다 낼 금액이 나와요. 게시판에 붙일 표와 세대별 고지서를 PDF로 만들고, 단톡방에 올릴 글도 복사할 수 있어요.</p>
+        <div class="hw-cta">
+          <a class="btn primary big" href="/#fee">관리비 나누기</a>
+          <a class="btn big" href="/">다른 도구 보기</a>
+        </div>
+      </div>
+      <div class="mat hw-desk" aria-hidden="true">
+        <div class="sheet es-doc"><b class="t" style="letter-spacing:0">12월분 관리비</b><div class="sum"><span>201호</span><span>46,250원</span></div>
+          <table><tr><th>항목</th><th>계산</th><th>금액</th></tr><tr><td>수도요금</td><td>60 가운데 11</td><td>18,000</td></tr><tr><td>공용 전기</td><td>÷ 5세대</td><td>8,250</td></tr><tr><td>청소비</td><td>정해진 금액</td><td>20,000</td></tr></table></div>
+      </div>
+    </header>
+
+    <section class="hw-sec" aria-labelledby="how-h">
+      <h2 id="how-h">쓰는 순서</h2>
+      <div class="hw-fmts">
+        <div class="sheet hw-fmt"><h3>세대</h3><span class="k">처음 한 번</span><p>‘101, 102, 201’처럼 호수를 한 번에 적어요. 사람 수대로 나누는 항목이 있으면 사람 수도 적어요.</p></div>
+        <div class="sheet hw-fmt"><h3>이달 항목</h3><span class="k shape">고지서 보고 적기</span><p>수도, 공용 전기, 청소비를 더하고 총액과 나누는 방법을 골라요. 계량기가 있으면 이번 검침 값만 적으면 돼요.</p></div>
+        <div class="sheet hw-fmt"><h3>나눠 주기</h3><span class="k">PDF · 단톡방 글</span><p>전체 표 한 장과 세대별 고지서가 나와요. 입금한 세대를 표시하면 남은 세대와 금액을 볼 수 있어요.</p></div>
+      </div>
+    </section>
+
+    <section class="hw-sec hw-two">
+      <div class="note">
+        <h2>나누는 방법</h2>
+        <ul>
+          <li><b>세대 수로 똑같이</b>: 총액을 내는 세대 수로 나눠요.</li>
+          <li><b>사람 수대로</b>: 네 명 사는 집은 두 명 사는 집의 두 배를 내요.</li>
+          <li><b>계량기 사용량대로</b>: 이번 검침에서 지난 검침을 뺀 사용량으로 나눠요. 세대 사용량을 더한 것과 건물 전체 사용량의 차이도 같은 비율로 나뉘어요.</li>
+          <li><b>세대마다 정해진 금액</b>이나 <b>세대마다 직접 적기</b>도 있어요.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h2>들어가지 않는 것</h2>
+        <ul>
+          <li>어떤 방법으로 나눌지는 건물에서 정한 대로 골라 주세요. 이 도구가 정해 주지는 않아요.</li>
+          <li>수도나 전기 요금표는 넣지 않았어요. 고지서에 적힌 총액을 나누기만 해요.</li>
+          <li>늦게 낸 돈에 붙는 연체료와, 달 중간에 이사한 세대의 날짜 계산은 하지 않아요. 필요하면 ‘세대마다 직접 적기’로 넣어요.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hw-sec hw-faq" aria-labelledby="faq-h">
+      <h2 id="faq-h">자주 묻는 것</h2>
+      <details><summary>수도요금은 두 달에 한 번 나와요.</summary><p>고지서가 없는 달에는 금액을 비워 두세요. 그달 계산에서 빠지고, 다음에 나올 때 지난번에 나눈 달의 검침 값부터 사용량을 계산해요.</p></details>
+      <details><summary>세대 금액을 더하면 고지서와 맞나요?</summary><p>1원까지 맞춰요. 똑같이 나누어떨어지지 않으면 어떤 세대가 1원 더 낼 수 있어요. 10원이나 100원 단위로 올리면 더 걷히는 금액을 화면과 표에 적어 줘요.</p></details>
+      <details><summary>빈집이나 1층은 빼고 싶어요.</summary><p>빈집은 세대에서 ‘이달 빼기’를 누르면 모든 항목에서 빠져요. 1층은 승강기 요금만 내지 않는 식이라면, 그 항목의 ‘내지 않는 세대’에서 골라요.</p></details>
+      <details><summary>계량기를 새로 바꿨어요.</summary><p>이번 검침이 지난 검침보다 작으면 알려 줘요. 사용량 칸에 쓴 양을 직접 적으면 그 값으로 나눠요.</p></details>
+      <details><summary>다음 달에 다시 처음부터 적나요?</summary><p>달을 넘기면 세대, 항목, 나누는 방법, 지난 검침이 들어가 있어요. 새 고지서의 금액과 이번 검침만 적어요. 지난달을 고쳐도 이미 적은 다른 달은 바뀌지 않아요.</p></details>
+      <details><summary>영수증도 같이 돌리고 싶어요.</summary><p>전체 표 PDF와 영수증 PDF를 <a href="/pdf-merge">PDF 합치기</a>로 한 파일로 묶어요.</p></details>
+      <details><summary>적은 기록은 어디에 남나요?</summary><p>쓴 브라우저에만 남고 다른 기기에서는 보이지 않아요. 휴대폰을 바꾸거나 총무가 바뀔 때는 백업 파일을 받아서 넘겨요.</p></details>
+    </section>
+
+    <p class="hw-cta" style="margin:0 0 36px"><a class="btn primary big" href="/#fee">관리비 나누기</a></p>
+  </main>
+
+  <footer>
+    <p><a href="/privacy">개인정보 처리방침</a> · 문의 <a href="mailto:cowhddnjsdl0@gmail.com">cowhddnjsdl0@gmail.com</a> · <a class="donate" href="https://toon.at/donate/ggyaaaaak" target="_blank" rel="noopener"><svg class="ic-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3.2c-.9 1 .9 1.8 0 2.8M12.6 3.2c-.9 1 .9 1.8 0 2.8"/><path d="M4.5 9h11v4.5a4.5 4.5 0 0 1-4.5 4.5h-2a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M15.5 10.5h1.3a2.3 2.3 0 0 1 0 4.6h-1.5"/><path d="M3.5 21h14"/></svg>응원하기</a></p>
+    <p>집문서는 <a href="https://github.com/Jone4865/jipmunseo" target="_blank" rel="noopener">소스 코드가 공개</a>된 AGPL-3.0 프로젝트예요.</p>
+    <p>© 2026 집문서 · <a href="https://jone-lab.pages.dev">Jone Lab의 다른 프로젝트 보기</a></p>
+  </footer>
+</div>
+</body>
+</html>

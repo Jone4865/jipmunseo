@@ -368,8 +368,8 @@ export function kbInput(raw: string | null | undefined): string {
 export function nextToolsFor(file: { name?: string; type?: string }, current: string): string[] {
   const k = kindOf(file);
   // 견적서는 사업자등록증 · 통장 사본과 합치거나 사진으로 보내요(작은 파일이라 용량 줄이기는 필요 없어요)
-  // 근로계약서 · 임금명세서 · 근무 기록도 마찬가지예요
-  if (current === "estimate" || current === "labor" || current === "wage") return k === "pdf" ? ["pdf-merge", "pdf-to-img"] : [];
+  // 근로계약서 · 임금명세서 · 근무 기록 · 관리비도 마찬가지예요
+  if (current === "estimate" || current === "labor" || current === "wage" || current === "fee") return k === "pdf" ? ["pdf-merge", "pdf-to-img"] : [];
   const ids = k === "pdf" ? ["pdf-compress", "pdf-merge", "id-mask"]
     : k === "image" ? ["img-compress", "img-to-pdf", "id-mask"] : [];
   // PDF → 이미지로 만든 JPG 를 다시 PDF 로 묶을 일은 없어요

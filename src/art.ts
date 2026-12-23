@@ -134,6 +134,14 @@ export const ART: Record<string, string> = {
     <path ${S} d="M20.500 36.500 l3 3 l5 -6 M37.500 36.500 l3 3 l5 -6 M37.500 52 l3 3 l5 -6 M20.500 67.500 l3 3 l5 -6" stroke="var(--acc, #2563eb)"/>
     <circle cx="86" cy="62" r="17" fill="#fffdf7" stroke="var(--acc, #2563eb)" stroke-width="2.3"/>
     <path ${S} d="M77.500 56 l4 12 l4.500 -11 l4.500 11 l4 -12 M76 61.500 h20" stroke="var(--acc, #2563eb)"/>`,
+  // 창마다 불 켜진 건물과 고지서 = 관리비 나누기 · 고지서
+  "fee": `
+    <path ${S} d="M14 80 V14 h48 v66 M8 80 h104" />
+    <path ${A} d="M22 23 h12 v11 h-12 z M42 41 h12 v11 h-12 z"/>
+    <path ${S} d="M22 23 h12 v11 h-12 z M42 23 h12 v11 h-12 z M22 41 h12 v11 h-12 z M42 41 h12 v11 h-12 z M32 80 V61 h12 v19"/>
+    <path ${S} d="M70 30 h36 v44 l-6 -4 l-6 4 l-6 -4 l-6 4 l-6 -4 l-6 4 z" fill="#fffdf7" stroke="var(--acc, #2563eb)"/>
+    <path ${S} d="M77 39 h22 M77 47 h12 M94 47 h5 M77 54 h12 M94 54 h5" stroke-opacity=".6"/>
+    <path ${S} d="M77 62 h22" stroke="var(--acc, #2563eb)" stroke-width="3"/>`,
   // 가린 신분증 + 제출용 띠 = 사본 가리기 · 워터마크
   "id-mask": `
     <path ${S} d="M20 18 H100 Q106 18 106 24 V68 Q106 74 100 74 H20 Q14 74 14 68 V24 Q14 18 20 18 Z" fill="#fffdf7"/>
