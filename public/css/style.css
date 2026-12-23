@@ -696,3 +696,6 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
   .est-sum { white-space: normal; }
 }
 /* 큰 글자 끝 */
+
+/* 인쇄: 메뉴 · 떠 있는 줄 · 후원 링크를 빼고 본문만(12-23) */
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}nav:not(.group-links),#other-tools,.actions,a.donate,footer{display:none!important}}
