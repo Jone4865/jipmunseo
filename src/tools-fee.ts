@@ -10,7 +10,7 @@ import { PREF, readPref, writePref } from "./prefs.js";
 import { PAGE_W, commas, priceText, qtyText, tooLong, INT_MAX, won, type Op } from "./estimate-lib.js";
 import { shiftMonth, monthLabel } from "./labor-lib.js";
 import {
-  feeOf, monthOf, ownMonth, seedReads, usedOf, usedText, emptyRead, emptyBldg, newUnit, newItem, bldgFilled, unitLabel, itemLabel, splitNames, peopleText, billed, readFee, mergeFee, chatText, layoutTable, layoutBills,
+  feeOf, monthOf, ownMonth, seedReads, oldReads, usedOf, usedText, emptyRead, emptyBldg, newUnit, newItem, bldgFilled, unitLabel, itemLabel, splitNames, peopleText, billed, readFee, mergeFee, chatText, layoutTable, layoutBills,
   WAYS, ROUNDS, FEE_TITLE, MAX_BLDG, MAX_UNITS, MAX_FEE_ITEMS, MEMO_MAX, type Bldg, type FeeBook, type FeeItem, type FeeSum, type Month, type Read, type Round, type Unit, type Way,
 } from "./fee-lib.js";
 import type { Mounted } from "./app.js";
@@ -176,10 +176,12 @@ export function mountFee(root: HTMLElement): Mounted {
       itemBox.children[i]?.querySelector("select")?.focus();
     });
     const amt = way === "own" ? null : field(way === "each" ? "한 세대 금액(원)" : "고지서 총액(원)", input("price", () => now().amt, (v) => editItem(it.id, (x) => { x.amt = v; }), { ph: "0" }), "fe-amt");
-    const bad = note("warn"), total = h("b", { class: "est-amt" }), totalK = h("span");
+    const bad = note("warn"), old = note(), total = h("b", { class: "est-amt" }), totalK = h("span");
     rows.push(() => {
       const x = now(), s = sum.items.find((q) => q.item.id === x.id);
       setNote(bad, sum.bad.filter((q) => q.item === x.id).map((q) => q.text.slice(q.text.indexOf(": ") + 2)).join("\n"));
+      const o = oldReads(bldg(), ym, month(), x);
+      setNote(old, o.length ? `앞서 적은 검침과 지난 검침이 달라요: ${o.map((q) => `${q.label} ${commas(q.last)}`).join(", ")}. 계량기를 바꾼 게 아니면 지난 검침을 고쳐 주세요.` : "");
       totalK.textContent = s ? "합계 " : billed(x) ? "" : "이달에는 빠져요"; total.textContent = s ? `${won(s.total)}원` : "";
     });
     // 세대별 칸
@@ -209,7 +211,7 @@ export function mountFee(root: HTMLElement): Mounted {
     offBox.open = openOff.has(it.id); offBox.addEventListener("toggle", () => { if (!offBox.isConnected) return; if (offBox.open) openOff.add(it.id); else openOff.delete(it.id); });
     return h("div", { class: "est-item fe-item", role: "group", "aria-label": title() },
       field("항목", input("text", () => now().name, (v) => editItem(it.id, (x) => { x.name = v; }), { ph: "예) 정화조", max: 20 }), "fe-name"), field("나누는 방법", waySel, "fe-way"), amt,
-      h("p", { class: "hint fe-full" }, WAY_HINT[way]), grid && who.length ? h("div", { class: "fe-full" }, grid) : null, bad, live.length > 1 && way !== "own" ? h("div", { class: "fe-full" }, offBox) : null,
+      h("p", { class: "hint fe-full" }, WAY_HINT[way]), grid && who.length ? h("div", { class: "fe-full" }, grid) : null, bad, old, live.length > 1 && way !== "own" ? h("div", { class: "fe-full" }, offBox) : null,
       h("div", { class: "est-foot" }, h("span", {}, totalK, total), iconBtn("x", `${title()} 항목 빼기`, () => {
         const was = structuredClone(month());
         edit((m) => { m.items = m.items.filter((x) => x.id !== it.id); }); holdTaps(); say(`${itemLabel(it, i)} 항목을 뺐어요`);
@@ -311,7 +313,8 @@ export function mountFee(root: HTMLElement): Mounted {
     const live = m.units.filter((u) => !u.skip), ppl = live.reduce((a, u) => a + Number(u.people), 0);
     unitSum.textContent = m.units.length ? [`${live.length}세대`, ppl && `${ppl}명`, m.units.length > live.length && `이달 빠짐 ${m.units.length - live.length}`].filter(Boolean).join(" · ") : "호수를 적어 주세요";
     const months = Object.keys(b.months).sort(), from = b.months[ym] ? "" : months.filter((k) => k < ym).at(-1) ?? months[0];
-    setNote(carry, from ? `${monthLabel(from)}의 세대와 항목을 가져왔어요. 새로 나온 고지서 금액과 검침 값을 적어 주세요.` : "");
+    const back = from ? b.months[from].units.flatMap((u, i) => (u.skip ? [unitLabel(u, i)] : [])) : [];
+    setNote(carry, from ? `${monthLabel(from)}의 세대와 항목을 가져왔어요. 새로 나온 고지서 금액과 검침 값을 적어 주세요.${back.length ? ` ${monthLabel(from)}에 뺀 ${back.join(", ")}도 다시 들어 있어요.` : ""}` : "");
     presetBtns.forEach(({ b: btn, name }) => { btn.disabled = m.items.length >= MAX_FEE_ITEMS; btn.hidden = !!name && m.items.some((x) => x.name.trim() === name); });
     renderPays();
     const need = !live.length ? "세대를 적어 주세요" : sum.bad.length ? "항목을 확인해 주세요" : !sum.collect ? "금액을 적어 주세요" : "";

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
-  share, feeOf, monthOf, ownMonth, seedReads, lastRead, usedOf, usedText, moveDate, splitNames, unitLabel, readFee, mergeFee, chatText, layoutTable, layoutBills, emptyBldg, emptyMonth, newItem, newUnit,
+  share, feeOf, monthOf, ownMonth, seedReads, lastRead, oldReads, usedOf, usedText, moveDate, splitNames, unitLabel, readFee, mergeFee, chatText, layoutTable, layoutBills, emptyBldg, emptyMonth, newItem, newUnit,
   MAX_FEE_ITEMS, MAX_UNITS, type Bldg, type FeeItem, type Month, type Way,
 } from "../src/fee-lib.js";
 import { PAGE_H, PAGE_W, type Op } from "../src/estimate-lib.js";
@@ -89,8 +89,14 @@ describe("달 넘기기", () => {
     b.months["2026-10"].units.push(newUnit("u9", "301")); b.months["2026-10"].items[0].meter.u0.b = "111";
     expect(JSON.stringify(monthOf(b, "2026-11"))).toBe(was);
   });
+  it("'이달 빼기'는 그달에만", () => { const b = mk(); b.months["2026-10"].units[1].skip = true; expect(monthOf(b, "2026-11").units.map((u) => u.skip)).toEqual([false, false]); expect(b.months["2026-10"].units[1].skip).toBe(true); });
+  it("먼저 적어 둔 달의 지난 검침이 앞 달 기록과 달라지면 알리고 값은 두어요", () => {
+    const b = mk(), nov = ownMonth(b, "2026-11"), x = nov.items[0]; expect(oldReads(b, "2026-11", nov, x)).toEqual([]);
+    b.months["2026-10"].items[0].meter.u0.b = "113"; expect(oldReads(b, "2026-11", nov, x)).toEqual([{ label: "101호", last: "113" }]); expect(x.meter.u0.a).toBe("110");
+    x.meter.u0.u = "5"; expect(oldReads(b, "2026-11", nov, x)).toEqual([]);
+  });
   it("앞 달이 없으면 뒤 달의 세대를 가져오고 검침은 비워요", () => { const m = monthOf(mk(), "2026-09"); expect(m.units).toHaveLength(2); expect(m.items[0].meter).toEqual({}); expect(m.due).toBe("2026-09-30"); });
-  it("날짜 옮기기", () => { expect(moveDate("2026-12-31", 2)).toBe("2027-02-28"); expect(moveDate("2027-01-10", -1)).toBe("2026-12-10"); expect(moveDate("", 1)).toBe(""); });
+  it("날짜 옮기기", () => { expect(moveDate("2026-12-31", 2)).toBe("2027-02-28"); expect(moveDate("2027-01-10", -1)).toBe("2026-12-10"); expect(moveDate("", 1)).toBe(""); expect(moveDate("2027-02-28", 1)).toBe("2027-03-31"); expect(moveDate("2027-01-25", 1)).toBe("2027-02-25"); expect(moveDate("2027-01-30", 1)).toBe("2027-02-28"); });
   it("호수를 한 번에 적기", () => {
     expect(splitNames("101, 102  201호\n202,102,", [newUnit("x", "101")])).toEqual(["102", "201호", "202"]);
     expect(splitNames("201호 201", [])).toEqual(["201호"]); expect(unitLabel(newUnit("x", "반지하"))).toBe("반지하"); expect(unitLabel(newUnit("x"), 2)).toBe("3번째 세대");

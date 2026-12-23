@@ -140,20 +140,29 @@ export function seedReads(b: Bldg, ym: string, m: Month): void {
     if (a) x.meter[u.id] = { ...(r ?? emptyRead()), a };
   }
 }
+/** 적힌 '지난 검침'이 앞 달 기록과 다른 세대 — 이달을 먼저 적어 둔 뒤 앞 달 검침을 고친 경우. 계량기를 바꿨을 수도 있어서 값은 바꾸지 않고 알리기만 해요 */
+export function oldReads(b: Bldg, ym: string, m: Month, x: FeeItem): { label: string; last: string }[] {
+  return x.way !== "meter" ? [] : m.units.flatMap((u, i) => {
+    const r = x.meter[u.id], last = takes(x, u) && r?.a && !r.u ? lastRead(b, ym, x, u) : "";
+    return last && milli(last) !== milli(r.a) ? [{ label: unitLabel(u, i), last }] : [];
+  });
+}
 const monthNo = (ym: string): number => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
-/** 날짜를 n 달 옮겨요. 그달에 없는 날이면 말일로 */
+/** 날짜를 n 달 옮겨요. 그달에 없는 날이면 말일로, 말일이었으면 옮긴 달도 말일로(1/31 → 2/28 → 3/31) */
 export function moveDate(iso: string, n: number): string {
   if (!isDate(iso)) return "";
-  const t = monthNo(iso) + n, y = Math.floor(t / 12), mo = t % 12, last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-  return `${y}-${String(mo + 1).padStart(2, "0")}-${String(Math.min(Number(iso.slice(8)), last)).padStart(2, "0")}`;
+  const lastOf = (k: number) => new Date(Date.UTC(Math.floor(k / 12), (k % 12) + 1, 0)).getUTCDate(), from = monthNo(iso), day = Number(iso.slice(8));
+  const t = from + n, y = Math.floor(t / 12), mo = t % 12, last = lastOf(t);
+  return `${y}-${String(mo + 1).padStart(2, "0")}-${String(day === lastOf(from) ? last : Math.min(day, last)).padStart(2, "0")}`;
 }
-/** 그달 것. 적은 적이 없으면 가장 가까운 앞 달(없으면 뒤 달)의 세대 · 항목 · 나누는 법을 이어받고, 고지서 총액과 입금 표시는 비워요 */
+/** 그달 것. 적은 적이 없으면 가장 가까운 앞 달(없으면 뒤 달)의 세대 · 항목 · 나누는 법을 이어받고, 고지서 총액과 입금 표시, '이달 빼기'는 비워요 */
 export function monthOf(b: Bldg, ym: string): Month {
   if (b.months[ym]) return b.months[ym];
   const all = Object.keys(b.months).sort(), from = all.filter((k) => k < ym).at(-1) ?? all[0];
   if (!from) return emptyMonth();
   const m = structuredClone(b.months[from]);
   m.paid = []; m.memo = ""; m.due = moveDate(m.due, monthNo(ym) - monthNo(from));
+  for (const u of m.units) u.skip = false;
   for (const x of m.items) { if (x.way !== "each") x.amt = ""; x.meter = {}; }
   seedReads(b, ym, m);
   return m;
