@@ -3,3 +3,5 @@
 /test / 302
 /test/ / 302
 /test/* / 302
+# PDF.js 폴더 이름에 버전이 붙기 전(12-23)의 주소를 부르는 옛 화면(배포 전에 열어 둔 탭)이 새 폴더 파일을 받게
+/vendor/pdfjs/* /vendor/pdfjs-4.10.38/:splat 200

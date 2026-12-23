@@ -36,10 +36,18 @@ self.addEventListener('activate', (e) => {
         await caches.delete(k);
       }
     }
-    // 12-23: PDF.js 폴더 이름에 버전이 붙었어요(/vendor/pdfjs-<버전>/). 버전 없던 옛 폴더(/vendor/pdfjs/)의 저장본은 쓰이지 않으니 비워요
+    // 12-23: PDF.js 폴더 이름에 버전이 붙었어요(/vendor/pdfjs-4.10.38/). 버전 없던 옛 폴더(/vendor/pdfjs/)에 저장해 둔 파일은 새 이름 자리로 복사해 둬요
+    // (같은 4.10.38 이라 PDF 도구를 써 본 사람이 끊긴 채로도 계속 쓰고, 배포 전에 열어 둔 탭이 옛 주소를 불러도 저장본이 있어요). 옛 항목은 이번 판에서는 남겨요
     if ((await caches.keys()).includes(VENDOR)) {
       const v = await caches.open(VENDOR);
-      for (const req of await v.keys()) if (new URL(req.url).pathname.startsWith('/vendor/pdfjs/')) await v.delete(req);
+      for (const req of await v.keys()) {
+        const u = new URL(req.url);
+        if (!u.pathname.startsWith('/vendor/pdfjs/')) continue;
+        const to = new Request(u.origin + '/vendor/pdfjs-4.10.38/' + u.pathname.slice('/vendor/pdfjs/'.length) + u.search);
+        if (await v.match(to)) continue;
+        const r = await v.match(req);
+        if (r) await v.put(to, r);
+      }
     }
     await self.clients.claim();
   })());
