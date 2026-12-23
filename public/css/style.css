@@ -8,8 +8,8 @@
   --radius: 10px;
 }
 /* fonts:start — dev/fonts.mjs 가 써요(손으로 고치지 않아요). JL Sans = Pretendard 1.3.9(OFL 1.1)를 줄인 판(예약 이름 때문에 이름을 바꿨어요) */
-@font-face{font-family:"JL Sans";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans.c553df14e4.woff2) format("woff2")}
-@font-face{font-family:"JL Sans Ko";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans-ko.7c4f2ed5ff.woff2) format("woff2");unicode-range:U+A1-17F,U+3131-318E,U+AC00-D7A3}
+@font-face{font-family:"JL Sans";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans.5a153c6152.woff2) format("woff2")}
+@font-face{font-family:"JL Sans Ko";font-style:normal;font-weight:45 920;font-display:swap;src:url(/fonts/jl-sans-ko.a24007ceb3.woff2) format("woff2");unicode-range:U+A1-17F,U+3131-318E,U+AC00-D7A3}
 /* fonts:end */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -108,7 +108,6 @@ h1 { font-size: clamp(40px, 6.4vw, 68px); line-height: 1.08; margin: 0 0 18px; l
 .tool-item:nth-child(4) { grid-column: span 3; grid-template-columns: minmax(0, 1fr); }
 .tool-item:nth-child(4) .art { grid-row: auto; }
 .tool-item:nth-child(3), .tool-item:nth-child(6), .tool-item:nth-child(7), .tool-item:nth-child(n + 8) { grid-column: span 4; }
-.tool-item:nth-child(n + 12) { grid-column: span 6; }
 .tool-item:nth-child(1), .tool-item:nth-child(6) { background: #eef3ff; }
 /* 첫 화면에 떨어뜨린 파일로 쓸 도구 고르기 */
 .drop-offer { margin: -6px 0 20px; padding: 16px; border-radius: 14px; background: var(--sheet); color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -490,6 +489,26 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 .lb-extra .icon-btn { width: 44px; height: 44px; }
 .lb-extra .check-row { grid-column: 1 / -1; }
 
+/* ───────── 알바 근무 기록(tools-wage.ts) — 칸은 .est · .lb 를 같이 써요 ───────── */
+.wg-jobs { margin-top: 12px; }
+.wg-from { max-width: 220px; margin-top: 12px; }
+.wg-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wg-dow { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); padding-bottom: 2px; }
+.wg-dow.sun { color: var(--bad); }
+.wg-day { min-width: 0; min-height: 62px; padding: 5px 0 4px; border: 1.5px solid var(--line2); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 12px; line-height: 1.25; touch-action: manipulation; }
+.wg-day b { font-size: 14px; font-weight: 650; }
+.wg-day span { white-space: nowrap; letter-spacing: -.02em; }
+.wg-day i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--acc-ink); }
+.wg-day.on { background: #e3ebff; border-color: #a9bff5; }
+.wg-day.on.later { background: #fff; border-style: dashed; border-color: #7f9cec; }
+.wg-day.k-absent, .wg-day.bad { background: #fdf0ee; border-color: #e6b3ab; color: var(--bad); }
+.wg-day.today b { background: var(--ink); color: #fff; border-radius: 6px; padding: 0 6px; }
+.wg-day[aria-expanded="true"] { outline: 2.5px solid var(--acc); outline-offset: -1px; }
+.wg-day:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
+.wg-edit { grid-column: 1 / -1; padding: 12px; margin: 2px 0 6px; border-radius: 10px; background: #eef3ff; display: grid; gap: 10px; }
+.wg-edit .btn { min-height: 44px; }
+.wg .lb-note.wg-gap { color: var(--ink); font-weight: 650; }
+
 @media print {
   .hwp-noprint .hwp-stage { display: none !important; }
   .hwp-noprint .hwp-print-note { display: block; font-size: 16px; color: #000; }
@@ -502,7 +521,6 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
   .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tool-item:nth-child(n) { grid-column: auto; grid-template-columns: 112px minmax(0, 1fr); }
   .tool-item:nth-child(n) .art { grid-row: 1 / span 2; }
-  .tool-item:nth-child(13) { grid-column: 1 / -1; } /* 두 줄 칸에서 홀로 남는 마지막 칸 */
   .trust { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .slip { margin-top: 0; max-width: 420px; }
 }

@@ -125,6 +125,15 @@ export const ART: Record<string, string> = {
     <path ${S} d="M28 55 h20 M28 62 h14" stroke-opacity=".55"/>
     <circle cx="82" cy="62" r="18" fill="#fffdf7" stroke="var(--acc, #2563eb)" stroke-width="2"/>
     <path ${S} d="M82 51 v11 l8 5" stroke="var(--acc, #2563eb)"/>`,
+  // 날짜 칸에 표시한 달력과 동전 = 알바 근무 기록 · 월급 계산
+  "wage": `
+    <path ${S} d="M16 16 h68 v60 h-68 z" fill="#fffdf7"/>
+    <path ${A} d="M16 16 h68 v13 h-68 z"/>
+    <path ${S} d="M16 29 h68 M33 10 v11 M67 10 v11"/>
+    <path ${S} d="M33 29 v47 M50 29 v47 M67 29 v47 M16 44.500 h68 M16 60 h68" stroke-opacity=".35"/>
+    <path ${S} d="M20.500 36.500 l3 3 l5 -6 M37.500 36.500 l3 3 l5 -6 M37.500 52 l3 3 l5 -6 M20.500 67.500 l3 3 l5 -6" stroke="var(--acc, #2563eb)"/>
+    <circle cx="86" cy="62" r="17" fill="#fffdf7" stroke="var(--acc, #2563eb)" stroke-width="2.3"/>
+    <path ${S} d="M77.500 56 l4 12 l4.500 -11 l4.500 11 l4 -12 M76 61.500 h20" stroke="var(--acc, #2563eb)"/>`,
   // 가린 신분증 + 제출용 띠 = 사본 가리기 · 워터마크
   "id-mask": `
     <path ${S} d="M20 18 H100 Q106 18 106 24 V68 Q106 74 100 74 H20 Q14 74 14 68 V24 Q14 18 20 18 Z" fill="#fffdf7"/>

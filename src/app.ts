@@ -39,9 +39,10 @@ export function loadFailBox(online: boolean): HTMLElement {
 const mountHwp = lazyMount(() => import("./tools-hwp.js").then((m) => m.mountHwp));
 const mountEstimate = lazyMount(() => import("./tools-estimate.js").then((m) => m.mountEstimate));
 const mountLabor = lazyMount(() => import("./tools-labor.js").then((m) => m.mountLabor));
+const mountWage = lazyMount(() => import("./tools-wage.js").then((m) => m.mountWage));
 const MOUNTS: Record<string, (body: HTMLElement) => Mounted | void> = {
   "hwp-view": mountHwp, "pdf-merge": mountMerge, "pdf-split": mountSplit, "pdf-organize": mountOrganize, "pdf-compress": mountPdfCompress,
-  "estimate": mountEstimate, "labor": mountLabor, "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
+  "estimate": mountEstimate, "labor": mountLabor, "wage": mountWage, "id-mask": mountMask, "img-to-pdf": mountImgToPdf, "pdf-to-img": mountPdfToImg, "img-compress": mountCompress, "bg-remove": mountBg, "exif-clean": mountExif,
 };
 // 이름·설명은 tool-list.ts 한곳에(첫 화면 HTML 에도 빌드 때 그대로 들어가요)
 const TOOLS: Tool[] = TOOL_INFO.map((t) => ({ ...t, mount: MOUNTS[t.id] }));

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 검색용 안내 페이지(/wage). 도구 코드는 싣지 않아요 — 단추는 /#wage 링크예요(파일을 고르지 않는 도구라 guide-page.js 가 없어요) -->
+<title>알바 월급 계산기 · 근무시간 기록, 주휴수당 포함 | 집문서</title>
+<meta name="description" content="알바한 날과 시간을 달력에 적으면 주휴수당과 3.3% 또는 4대보험을 넣어 한 달 월급을 계산해요. 받은 금액과 견주고 근무 기록을 PDF로 저장해요. 가입 없이 무료예요.">
+<link rel="canonical" href="https://jipmunseo.pages.dev/wage">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"집문서","item":"https://jipmunseo.pages.dev/"},{"@type":"ListItem","position":2,"name":"알바 근무 기록 · 월급 계산","item":"https://jipmunseo.pages.dev/wage"}]}</script>
+<meta name="theme-color" content="#f6f1e7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집문서">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://jipmunseo.pages.dev/wage">
+<meta property="og:title" content="알바 월급 계산기 · 근무시간 기록, 주휴수당 포함 | 집문서">
+<meta property="og:description" content="일한 날과 시간을 적으면 주휴수당과 떼는 돈을 넣어 한 달 월급을 계산하고, 받은 금액과 견줘요.">
+<meta property="og:image" content="https://jipmunseo.pages.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  .hw-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 30px 0 44px; }
+  .hw-hero h1 { font-size: clamp(36px, 5.6vw, 60px); }
+  .hw-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .hw-desk { aspect-ratio: 5 / 4; overflow: hidden; }
+  .hw-sec { padding: 8px 0 44px; }
+  .hw-sec h2 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; line-height: 1.3; }
+  .hw-sec > p { color: var(--muted); margin: 0 0 18px; max-width: 720px; }
+  .hw-fmts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .hw-fmt { padding: 18px 18px 16px; }
+  .hw-fmt h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.02em; }
+  .hw-fmt .k { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; border: 1.5px solid var(--line2); color: var(--muted); margin-bottom: 8px; }
+  .hw-fmt .k.shape { border-color: var(--acc); color: var(--acc-ink); }
+  .hw-fmt p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+  .hw-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .hw-two .note h2 { font-size: 22px; }
+  .hw-two ul { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.8; }
+  .hw-two li b { color: var(--ink); }
+  .hw-faq details { background: var(--sheet); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 10px; }
+  .hw-faq summary { cursor: pointer; padding: 14px 18px; font-weight: 750; min-height: 44px; list-style-position: inside; }
+  .hw-faq details p { margin: 0; padding: 0 18px 16px; color: var(--muted); line-height: 1.75; }
+  /* 매트 위: 임금명세서 한 장 */
+  .es-doc { position: absolute; left: 50%; top: 9%; width: 62%; translate: -50% 0; padding: 18px 18px 40px; font-size: 12px; }
+  .es-doc b.t { display: block; text-align: center; font-size: 20px; letter-spacing: .3em; margin: 0 0 10px; }
+  .es-doc .sum { display: flex; justify-content: space-between; background: var(--acc-soft); color: var(--acc-ink); font-weight: 800; padding: 6px 8px; margin-bottom: 8px; }
+  .es-doc table { width: 100%; border-collapse: collapse; }
+  .es-doc :is(th, td) { border: 1px solid var(--line2); padding: 5px 6px; text-align: right; font-weight: 500; }
+  .es-doc th { background: #f4f2ee; font-weight: 750; text-align: center; }
+  .es-doc td:first-child { text-align: left; }
+  @media (max-width: 900px) {
+    .hw-fmts { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .hw-two { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .hw-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 16px 0 32px; }
+    .hw-desk { max-width: 480px; }
+  }
+  @media (max-width: 600px) {
+    .hw-fmts { grid-template-columns: minmax(0, 1fr); }
+    .hw-desk { aspect-ratio: 4 / 3.3; }
+    .hw-cta .btn { flex: 1 1 auto; }
+    .es-doc { width: 84%; padding: 14px 12px 30px; }
+    .hw-sec h2 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="38" height="38"><span>집문서<small>서류 파일 도구</small></span></a>
+    <div class="links"><a href="/#tools">모든 도구</a><a href="/privacy">개인정보 처리방침</a></div>
+  </nav>
+
+  <main>
+    <header class="hw-hero">
+      <div>
+        <h1><span class="marker">알바 월급</span><br>계산하기</h1>
+        <p class="lead">일한 날과 시간을 달력에 적으면 그달 월급이 나와요. 월급날 받은 금액을 적으면 계산과 얼마나 다른지 보여 주고, 근무 기록을 PDF로 저장할 수 있어요.</p>
+        <div class="hw-cta">
+          <a class="btn primary big" href="/#wage">기록 시작하기</a>
+          <a class="btn big" href="/">다른 도구 보기</a>
+        </div>
+      </div>
+      <div class="mat hw-desk" aria-hidden="true">
+        <div class="sheet es-doc"><b class="t">근무 기록</b><div class="sum"><span>계산한 실수령액</span><span>1,073,280</span></div>
+          <table><tr><th>항목</th><th>시간</th><th>금액</th></tr><tr><td>기본급</td><td>84시간</td><td>866,880</td></tr><tr><td>주휴수당</td><td>20시간</td><td>206,400</td></tr><tr><td>공제</td><td></td><td>0</td></tr></table></div>
+      </div>
+    </header>
+
+    <section class="hw-sec" aria-labelledby="how-h">
+      <h2 id="how-h">쓰는 순서</h2>
+      <div class="hw-fmts">
+        <div class="sheet hw-fmt"><h3>급여 조건</h3><span class="k">처음 한 번</span><p>시급과 계약서에 적힌 1주 근로시간, 주휴일, 떼는 돈(3.3%나 4대보험)을 적어요. 다음 달에는 그대로 이어져요.</p></div>
+        <div class="sheet hw-fmt"><h3>일한 날</h3><span class="k shape">날짜 누르기</span><p>날짜를 누르면 지난번 시간이 들어 있어요. 요일이 정해져 있으면 한 달을 한 번에 채우고, 달라진 날만 고쳐요.</p></div>
+        <div class="sheet hw-fmt"><h3>월급날</h3><span class="k">받은 금액과 견주기</span><p>통장에 들어온 금액을 적으면 계산과의 차이가 나와요. 기본급, 주휴수당, 떼는 돈을 항목마다 명세서와 맞춰 볼 수 있어요.</p></div>
+      </div>
+    </section>
+
+    <section class="hw-sec hw-two">
+      <div class="note">
+        <h2>계산에 쓰는 값</h2>
+        <ul>
+          <li><b>최저임금</b>은 2026년 10,320원, 2027년 10,700원이에요. 시급이 이보다 낮으면 알려 줘요.</li>
+          <li><b>주휴수당</b>은 1주에 정한 시간이 15시간 이상일 때, 그 시간을 5로 나눈 만큼(8시간까지) 계산해요. 결근을 적은 주는 빠져요.</li>
+          <li><b>연장 · 야간 · 휴일근무</b>의 50% 가산은 상시 근로자 5명 이상 사업장을 고르면 들어가요.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h2>들어가지 않는 것</h2>
+        <ul>
+          <li>근로소득세는 부양가족 수와 고용 형태에 따라 달라서 명세서를 보고 직접 적어요.</li>
+          <li>2027년 고용보험 비율은 아직 확인하지 못해서 금액을 직접 적어요.</li>
+          <li>공휴일은 따로 표시하지 않아요. 휴일근무나 유급휴일이면 그 날짜에서 골라요.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hw-sec hw-faq" aria-labelledby="faq-h">
+      <h2 id="faq-h">자주 묻는 것</h2>
+      <details><summary>주마다 일하는 시간이 달라요.</summary><p>날짜마다 일한 시간을 따로 적으면 돼요. 주휴수당은 실제로 일한 시간이 아니라 계약할 때 정한 1주 시간으로 계산하니, ‘1주에 정한 시간’에는 계약서에 적힌 시간을 넣어요.</p></details>
+      <details><summary>주휴수당은 어느 달에 들어가나요?</summary><p>주휴일이 든 달에 넣어요. 월말에 걸친 주는 다음 달 급여에 들어갈 수 있어요. 어느 주에 넣을지는 직접 바꿀 수도 있어요.</p></details>
+      <details><summary>월급이 1일부터 말일까지가 아니에요.</summary><p>지금은 1일부터 말일까지 일한 만큼만 계산해요. 정산하는 기간이 다르면 받은 금액과 차이가 나요.</p></details>
+      <details><summary>두 곳에서 일해요.</summary><p>‘일하는 곳 더하기’로 10곳까지 따로 적고, 그달 합계를 같이 볼 수 있어요.</p></details>
+      <details><summary>적은 기록은 어디에 남나요?</summary><p>쓴 브라우저에만 남고 다른 기기에서는 보이지 않아요. 휴대폰을 바꿀 때는 백업 파일을 받아서 새 휴대폰에서 불러와요.</p></details>
+      <details><summary>사장님이 쓰는 도구도 있나요?</summary><p><a href="/labor">근로계약서 · 임금명세서</a>에서 계약서와 명세서를 만들어요. 계산 방법은 이 도구와 같아요.</p></details>
+    </section>
+
+    <p class="hw-cta" style="margin:0 0 36px"><a class="btn primary big" href="/#wage">기록 시작하기</a></p>
+  </main>
+
+  <footer>
+    <p><a href="/privacy">개인정보 처리방침</a> · 문의 <a href="mailto:cowhddnjsdl0@gmail.com">cowhddnjsdl0@gmail.com</a> · <a class="donate" href="https://toon.at/donate/ggyaaaaak" target="_blank" rel="noopener"><svg class="ic-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3.2c-.9 1 .9 1.8 0 2.8M12.6 3.2c-.9 1 .9 1.8 0 2.8"/><path d="M4.5 9h11v4.5a4.5 4.5 0 0 1-4.5 4.5h-2a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M15.5 10.5h1.3a2.3 2.3 0 0 1 0 4.6h-1.5"/><path d="M3.5 21h14"/></svg>응원하기</a></p>
+    <p>집문서는 <a href="https://github.com/Jone4865/jipmunseo" target="_blank" rel="noopener">소스 코드가 공개</a>된 AGPL-3.0 프로젝트예요.</p>
+    <p>© 2026 집문서 · <a href="https://jone-lab.pages.dev">Jone Lab의 다른 프로젝트 보기</a></p>
+  </footer>
+</div>
+</body>
+</html>

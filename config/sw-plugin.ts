@@ -13,7 +13,7 @@ import type { Plugin } from "vite";
  *  페이지가 쓰는 favicon.png·icon.svg 는 그대로 미리 저장해요(이미 받은 것이라 브라우저 캐시에서 와요) */
 const SKIP = /^(sw\.js|_headers|_redirects|404\.html|robots\.txt|sitemap\.xml|third-party-licenses\.txt|assets\/og\.(png|svg)|assets\/(icon|apple-touch-icon)\.png|vendor\/.*|fonts\/jl-sans-ko\.[0-9a-f]{10}\.woff2)$/;
 /** Cloudflare Pages 는 index.html → /, hwp.html → /hwp 처럼 확장자 없는 주소로 보내서 그 주소로 저장해요 */
-const PAGE_KEY: Record<string, string> = { "index.html": "./", "hwp.html": "./hwp", "pdf-compress.html": "./pdf-compress", "pdf-merge.html": "./pdf-merge", "estimate.html": "./estimate", "labor.html": "./labor", "privacy.html": "./privacy", "licenses.html": "./licenses" };
+const PAGE_KEY: Record<string, string> = { "index.html": "./", "hwp.html": "./hwp", "pdf-compress.html": "./pdf-compress", "pdf-merge.html": "./pdf-merge", "estimate.html": "./estimate", "labor.html": "./labor", "wage.html": "./wage", "privacy.html": "./privacy", "licenses.html": "./licenses" };
 
 export function precacheList(dir: string): string[] {
   const files = (fs.readdirSync(dir, { recursive: true, encoding: "utf8" }) as string[])

@@ -156,8 +156,12 @@ export function insOf(k: Ins | "lt", ym: string, base: number): number | null {
 export const careRatio = (care: number, health: number): number => Math.round((care * 10_000) / health);
 export const pct = (ppm: number): string => `${String(ppm / 10_000)}%`;
 
-export function payOf(d: Labor): PaySum {
-  const wage = Number(d.wage) || 0, dates = datesOf(d.month), week = weekMin(d), rest = restMin(week), part = week > 0 && week < LAW.weekMax;
+/**
+ * o.week 를 주면 요일이 정해지지 않은 근무로 계산해요(알바생이 쓰는 근무 기록, wage-lib.ts): 1주 소정근로시간을 요일표 대신 받고,
+ * 날마다 정한 시간이 없으니 하루 8시간 · 1주 정한 시간만 봐요. d.days 에 앞뒤 달 기록도 있어서 달에 걸친 주의 결근까지 세요.
+ */
+export function payOf(d: Labor, o: { week?: number } = {}): PaySum {
+  const loose = o.week !== undefined, wage = Number(d.wage) || 0, dates = datesOf(d.month), week = loose ? Math.min(o.week!, d.five ? LAW.weekMax : Infinity) : weekMin(d), rest = restMin(week), part = week > 0 && week < LAW.weekMax;
   const byWeek = new Map<string, string[]>();
   for (const iso of dates) { const k = mondayOf(iso); byWeek.set(k, [...(byWeek.get(k) ?? []), iso]); }
   let normal = 0, over = 0, night = 0, hol = 0, holOver = 0, paid = 0, dayCount = 0, work = 0;
@@ -166,14 +170,14 @@ export function payOf(d: Labor): PaySum {
   for (const [key, list] of byWeek) {
     let sum = 0, came = false, full = true, planned = 0;
     // 연장: 정한 시간을 넘긴 만큼(단시간) · 하루 8시간 · 1주 40시간 — 한 시간이 두 번 세지지 않게 '보통 시간'을 먼저 채우고 나머지만 연장으로
-    const usual = (k: Kind, min: number, plan: number) => Math.min(min, !d.five ? Infinity : Math.min(part && k === "work" ? plan : LAW.dayMax, Math.max(0, (part ? week : LAW.weekMax) - sum)));
+    const usual = (k: Kind, min: number, plan: number) => Math.min(min, !d.five ? Infinity : Math.min(part && k === "work" && !loose ? plan : LAW.dayMax, Math.max(0, (part ? week : LAW.weekMax) - sum)));
     // 달에 걸친 주: 지난달에 든 날의 시간도 1주 40시간에 세요(지급액에는 넣지 않아요). 지난달에 고친 기록은 이 문서에 없어 정한 시간으로 봐요
     for (let iso = key; iso < list[0]; iso = addDays(iso, 1)) { const x = dayOf(d, iso); if (x && worked(x) && x.k !== "holiday") sum += usual(x.k, spanOf(x).work, shiftMin(d.sched[dowOf(iso)], d.five)); }
     for (const iso of list) {
       const x = dayOf(d, iso), plan = shiftMin(d.sched[dowOf(iso)], d.five);
       if (d.sched[dowOf(iso)].on) { planned++; if (!x || x.k === "absent") full = false; }
       if (!x) continue;
-      if (x.k === "paid") { paid += plan; came = true; continue; }
+      if (x.k === "paid") { paid += loose ? Math.min(spanOf(x).work, LAW.dayMax) : plan; came = true; continue; }
       if (!worked(x)) continue;
       const t = spanOf(x);
       if (!t.work) continue;
@@ -185,7 +189,8 @@ export function payOf(d: Labor): PaySum {
     // 주휴는 주휴일이 든 달의 명세서에 넣어요
     const restDay = addDays(key, (d.holiday + 6) % 7);
     if (!restDay.startsWith(d.month)) continue;
-    const auto = rest > 0 && full && (came || (!planned && anyWork));
+    const all = loose ? Array.from({ length: 7 }, (_, i) => dayOf(d, addDays(key, i))) : [];
+    const auto = rest > 0 && (loose ? all.some((x) => x && (x.k === "paid" || worked(x)) && spanOf(x).work > 0) && !all.some((x) => x?.k === "absent") : full && (came || (!planned && anyWork)));
     weeks.push({ key, from: key, to: addDays(key, 6), rest: restDay, auto, on: rest > 0 && (d.weeks[key] ?? auto), cross: list.length < 7 && list[0].endsWith("-01") });
   }
   const restN = weeks.filter((w) => w.on).length, W = `${won(wage)}원`;
@@ -266,12 +271,12 @@ export function readSaved(raw: string | null): Saved[] {
 /* ───── 쪽 배치 ───── */
 const M = 40, W = PAGE_W - M * 2, BOTTOM = PAGE_H - 44;
 const INK = "#16181d", SUB = "#5b6270", RULE = "#a9b0bb", HEAD = "#2b3a55", TINT = "#eef1f6";
-type Align = "left" | "center" | "right";
-interface TOpt { bold?: boolean; align?: Align; color?: string }
-interface Col { k: string; w: number; align?: Align }
+export type Align = "left" | "center" | "right";
+export interface TOpt { bold?: boolean; align?: Align; color?: string }
+export interface Col { k: string; w: number; align?: Align }
 
 /** 여러 쪽에 걸쳐 위에서 아래로 그리는 펜 */
-function pen(measure: Measure, title: string) {
+export function pen(measure: Measure, title: string) {
   const pages: Op[][] = [[]];
   let ops = pages[0];
   const p = {
