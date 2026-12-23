@@ -2,7 +2,7 @@
 // 움직임은 브라우저 대본으로 확인했고, 계산은 labor · estimate · wage 시험이 맡아요.
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { moveMonthDay } from "../src/labor-lib.ts";
+import { moveMonthDay } from "../src/labor-lib.js";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 

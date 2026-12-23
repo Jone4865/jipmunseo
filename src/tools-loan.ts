@@ -82,7 +82,7 @@ export function mountLoan(root: HTMLElement): Mounted {
   function sureBtn(text: string, ask: string, act: () => void): HTMLButtonElement {
     let t = 0;
     const rest = () => { clearTimeout(t); t = 0; b.textContent = text; b.classList.remove("est-sure"); };
-    const b = h("button", { type: "button", class: "btn ghost sm", onclick: () => { if (t) { rest(); act(); return; } b.textContent = ask; b.classList.add("est-sure"); t = window.setTimeout(rest, 4000); } }, text);
+    const b = h("button", { type: "button", class: "btn ghost sm", onclick: () => { if (t) { rest(); act(); return; } b.textContent = ask; b.classList.add("est-sure"); say(ask); t = window.setTimeout(rest, 4000); } }, text);
     return b;
   }
 
@@ -182,7 +182,7 @@ export function mountLoan(root: HTMLElement): Mounted {
   const sheets = h("div", { class: "est-sheets", role: "img" }), sheetNote = note();
   let view: "loan" | "paid" = "loan";
   const viewSeg: Seg<"loan" | "paid"> = seg<"loan" | "paid">([{ value: "loan", label: "차용증" }, { value: "paid", label: "갚은 기록" }], view, (v) => { view = v; schedule(); }), viewRow = h("div", { class: "row fe-view" }, viewSeg);
-  const preview = h("div", { class: "est-side" }, h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", {}, "미리보기")), viewRow, sheets, sheetNote));
+  const preview = h("div", { class: "est-side", tabindex: "0", role: "region", "aria-label": "미리보기(화살표로 위아래 넘겨 보기)" }, h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", {}, "미리보기")), viewRow, sheets, sheetNote));
   const layout = (v: typeof view): Op[][] => (v === "loan" ? layoutLoan(loan(), measure, sum) : layoutPaid(loan(), today(), measure, sum));
   let drawT = 0;
   const schedule = () => { clearTimeout(drawT); drawT = window.setTimeout(draw, 160); };
