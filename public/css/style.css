@@ -208,6 +208,7 @@ footer p:nth-last-child(-n+3) a, footer p:nth-last-child(4) a { display: inline-
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
 /* 긴 목록 아래 단추 줄은 화면 아래에 붙어요(ui.ts stickyActions). 붙어 있는 동안만 매트 색 바탕 */
 .actions.stick { position: sticky; bottom: -1px; z-index: 6; margin: 18px -10px 0; padding: 10px; border-radius: 10px; transition: background-color .15s, box-shadow .15s; }
+.actions.stick .btn { min-width: 0; white-space: normal; word-break: keep-all; } /* 큰 글자에서 단추 글이 화면 밖으로 나가던 것 */
 .actions.stick.stuck { background: var(--mat-dark); box-shadow: 0 -12px 20px -14px rgba(0,0,0,.6); padding-bottom: calc(11px + env(safe-area-inset-bottom, 0px)); border-radius: 10px 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { .actions.stick { transition: none; } }
 
@@ -420,8 +421,8 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 .est-total dt { color: var(--muted); }
 .est-total dd { margin: 0; font-weight: 650; }
 .est-total > div:last-child :is(dt, dd) { font-size: 19px; font-weight: 800; color: var(--ink); }
-.est-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
-.est-bar-sum { flex: 1; min-width: 0; font-size: 13px; color: var(--mat-muted); line-height: 1.25; }
+.est-bar { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.est-bar-sum { flex: 1 0 min-content; min-width: 3em; font-size: 13px; color: var(--mat-muted); line-height: 1.25; }
 .est-bar-sum b { display: block; font-size: 18px; color: #fff; overflow-wrap: anywhere; }
 .est-doc { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .est-doc:first-child { border-top: 0; }
@@ -605,4 +606,14 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 @media (hover: none) and (pointer: coarse) { .handle { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* 강제 색(윈도우 고대비) 모드: 바탕색 · 그림자가 지워져 고른 것과 칸 · 단추 경계가 안 보이던 것(화면 모드 점검 12-23) */
+@media (forced-colors: active) {
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"]) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"]) *:not(i) { color: HighlightText !important; }
+  .hero-sheet i { forced-color-adjust: none; }
+  .drop .drop-ico { color: CanvasText; }
+  a.tool-item { outline: 1px solid; }
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px !important; }
 }
