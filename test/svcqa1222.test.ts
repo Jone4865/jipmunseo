@@ -87,8 +87,8 @@ describe("서비스 QA 2차(2026-12-22)", () => {
     const html = read("index.html");
     expect(html).toMatch(/<h2 class="bench-title">작업대 · 쓸 도구를 고르세요<\/h2>/);
     expect(html).not.toMatch(/<p class="bench-title">/);
-    // 모양은 클래스가 다 정해요(문단이던 때와 같게)
-    expect(read("public/css/style.css")).toMatch(/\.bench-title \{ margin: 0 0 20px; font-size: 0.875rem; font-weight: 700;/);
+    // 모양은 클래스가 다 정해요(12-23: 도구 묶음 제목보다 크게)
+    expect(read("public/css/style.css")).toMatch(/\.bench-title \{ margin: 0 0 24px; font-size: clamp\(1\.375rem, 2\.4vw, 1\.75rem\); font-weight: 800;/);
   });
   it("HWP 보기에 PDF·사진을 넣었을 때: '확장자만 바뀐'이라고 하지 않고 갈 곳을 알려요", () => {
     const src = read("src/tools-hwp.ts");
