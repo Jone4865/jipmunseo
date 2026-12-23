@@ -120,7 +120,7 @@ export function mountLoan(root: HTMLElement): Mounted {
   const wayHint = h("p", { class: "hint" }), bad = note("warn"), totals = h("dl", { class: "est-total" });
   const miss = h("select", { class: "input" }, h("option", { value: "" }, "정하지 않음"), h("option", { value: "2" }, "이어서 2번 밀리면"), h("option", { value: "3" }, "이어서 3번 밀리면"));
   miss.addEventListener("change", () => edit((l) => { l.miss = miss.value as Loan["miss"]; }));
-  const missF = field("남은 원금을 한 번에 갚는 때", miss);
+  const missF = field("남은 원금을 한 번에 갚는 때", miss, "wide");
   const lateBox = h("details", { class: "est-more" }, h("summary", {}, "늦게 갚을 때 정하기"), h("div", { class: "est-grid" }, field("늦을 때 이율(연 %)", input("rate", () => loan().late, (v) => edit((l) => { l.late = v; }), { ph: "정하지 않음", max: 6 })), missF));
   const turnBox = h("div", { class: "ln-turns", tabindex: "0", role: "region", "aria-label": "상환표" }), turnMore = h("details", { class: "est-more" }, h("summary", {}, "회차마다 갚을 돈 보기"), turnBox);
   const wayPanel = panel("갚는 방법", h("div", { class: "est-grid" }, field("방법", way, "wide"), firstF, nF), wayHint, bad, totals, turnMore, lateBox);
@@ -226,7 +226,7 @@ export function mountLoan(root: HTMLElement): Mounted {
     // 처음 열었을 때부터 빨간 글씨가 줄줄이 나오지 않게, 적기 시작한 뒤 가장 먼저 고칠 것 하나만
     setNote(bad, loanFilled(l) && sum.bad.length ? sum.bad[0] : "");
     const g = giftGap(sum.principal, sum.rate);
-    setNote(gift, (l.free || sum.rate) && g ? `세법에서는 연 ${LOAN_LAW.fairRate / 100}%보다 싸게 빌린 1년 치 이자가 ${won(LOAN_LAW.giftFloor / 10_000)}만 원 이상이면 그 금액을 증여로 봐요. 지금 조건은 1년에 ${won(g.gap)}원이라 기준${g.over ? "을 넘거나 같아요" : "보다 적어요"}. 같은 사람에게 1년 안에 또 빌린 돈이 있으면 더해서 봐요.` : "");
+    setNote(gift, (l.free || sum.rate) && g ? `세법에서는 연 ${LOAN_LAW.fairRate / 100}%보다 싸게 빌린 1년 치 이자가 ${won(LOAN_LAW.giftFloor / 10_000)}만 원 이상이면 그 금액을 증여로 봐요. 지금 조건은 1년에 ${won(g.gap)}원이라 기준${g.over ? "을 넘거나 같아요" : "보다 적어요"}. 같은 사람에게 1년 안에 또 빌린 돈이 있으면 더해서 봐요. 가족 같은 특수관계가 아니면 정당한 이유 없이 싸게 빌린 때만 해당돼요. 내 경우는 세무서나 국세상담센터(126)에 물어보세요.` : "");
 
     const t = sum.turns, ok = !sum.bad.length;
     dl(totals, !ok ? [] : [
