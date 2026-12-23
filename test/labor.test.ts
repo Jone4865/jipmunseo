@@ -136,8 +136,11 @@ describe("공제", () => {
     expect(Object.keys(RATES)).toEqual(["2026", "2027"]); expect(PENSION_BOUNDS.at(-1)?.to).toBe("2027-06");
     // 법정 값은 한 파일에만(안내 페이지 글은 따로 맞춰요)
     for (const f of ["src/labor-lib.ts", "src/tools-labor.ts"]) expect(fs.readFileSync(f, "utf8")).not.toMatch(/10[,_]?320|10[,_]?700|7\.19|13\.14/);
-    const page = fs.readFileSync("public/labor.html", "utf8");
-    for (const y of Object.values(RATES)) expect(page).toContain(`${y.minWage.toLocaleString("en-US")}원`);
+    for (const f of ["public/labor.html", "public/wage.html"]) {
+      const page = fs.readFileSync(f, "utf8");
+      for (const y of Object.values(RATES)) expect(page, f).toContain(`${y.minWage.toLocaleString("en-US")}원`);
+      expect(/2027년[^<]*아직 확인하지 못해서/.test(page), f).toBe(RATES[2027].employ === null);
+    }
   });
 });
 

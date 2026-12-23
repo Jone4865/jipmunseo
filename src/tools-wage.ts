@@ -96,7 +96,7 @@ export function mountWage(root: HTMLElement): Mounted {
   /* ───── 일하는 곳 ───── */
   const jobSel = h("select", { class: "input" }), jobPick = h("label", { class: "est-f wide" }, h("span", {}, "보고 있는 곳"), jobSel), allNote = note();
   const jobName = (j: Job) => j.name.trim() || `일하는 곳 ${book.jobs.indexOf(j) + 1}`;
-  function goJob(id: string, msg = ""): void { book.cur = id; open = ""; undo = []; renderAll(); if (msg) toast(msg); }
+  function goJob(id: string, msg = ""): void { book.cur = id; open = ""; bulkReset(); renderAll(); if (msg) toast(msg); }
   jobSel.addEventListener("change", () => goJob(jobSel.value));
   const addJob = h("button", { type: "button", class: "btn sm", onclick: () => {
     pull(true);
@@ -131,16 +131,16 @@ export function mountWage(root: HTMLElement): Mounted {
   const termPanel = h("details", { class: "panel" }, h("summary", {}, h("h2", {}, "급여 조건"), termSum),
     grid(T("wage", "시급(원)", { money: true, ph: "0", max: 14 }), T("week", "1주에 정한 시간", { mode: "decimal", ph: "예) 20", max: 6, fmt: hoursText }), h("label", { class: "est-f" }, h("span", {}, "주휴일"), restSel)), wageNote, weekNote,
     check("상시 근로자 5명 이상 사업장", () => terms().five, (v) => edit((_, t) => { t().five = v; })),
-    h("p", { class: "hint", style: "margin:0 0 14px" }, "5명 이상이면 하루 8시간이나 1주에 정한 시간을 넘긴 시간, 밤 10시~아침 6시, 휴일근무에 50%를 더해요."),
+    h("p", { class: "hint", style: "margin:0 0 14px" }, "5명 이상이면 하루 8시간이나 1주에 정한 시간을 넘긴 시간, 밤 10시~아침 6시, 휴일근무에 50%를 더해요. 그날 정한 시간보다 더 일한 것은 1주에 정한 시간을 넘길 때만 연장으로 세요."),
     h("div", { class: "opt est-vat" }, h("span", { class: "lbl" }, "떼는 돈"), dedSeg, dedHint), insNote, insBox,
     h("p", { class: "hint" }, "조건은 달마다 따로 저장돼요. 시급이 오른 달에서 고치면 지난달 금액은 그대로예요."));
 
   /* ───── 달력 ───── */
   const monthB = h("b", { "aria-live": "polite" });
-  const goMonth = (n: number) => { const next = shiftMonth(ym, n); if (!next.startsWith("20")) return; ym = next; open = ""; undo = []; renderAll(); };
+  const goMonth = (n: number) => { const next = shiftMonth(ym, n); if (!next.startsWith("20")) return; ym = next; open = ""; bulkReset(); renderAll(); };
   const monthRow = h("div", { class: "lb-month" }, h("button", { type: "button", class: "btn sm", "aria-label": "이전 달", onclick: () => goMonth(-1) }, "이전"), monthB, h("button", { type: "button", class: "btn sm", "aria-label": "다음 달", onclick: () => goMonth(1) }, "다음"));
   const cal = h("div", { class: "wg-cal", role: "group", "aria-label": "날짜별 일한 시간" });
-  let open = "", undo: string[] = [], cells = new Map<string, HTMLButtonElement>();
+  let open = "", cells = new Map<string, HTMLButtonElement>();
   const spoken = (iso: string, x?: Day): string => {
     const d = `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8))}일 ${DOW[dowOf(iso)]}요일${iso === today() ? " 오늘" : ""}`;
     if (!x) return `${d}, 적은 것 없음`;
@@ -195,17 +195,39 @@ export function mountWage(root: HTMLElement): Mounted {
   /* 요일로 한 번에 채우기 */
   const pickDow = new Set<number>(); let bulk = { s: "10:00", e: "15:00", b: "30" };
   const fromIn = h("input", { class: "input", type: "date" }), bulkBox = h("div");
-  const undoBtn = h("button", { type: "button", class: "btn ghost sm", onclick: () => { const n = undo.length; edit((j) => { for (const d of undo) delete j.days[d]; }); undo = []; undoBtn.hidden = true; if (open) { open = ""; renderCal(); } toast(`채운 ${n}일을 되돌렸어요`); focusIfLost(fillBtn); } }, "채운 날 되돌리기");
+  /** 채운 날과 그때 넣은 값 — 되돌릴 때 그 뒤에 고친 날은 지우지 않아요 */
+  let undo = new Map<string, string>();
+  /** 요일마다 시간을 달리해 나눠 채워도 1주에 정한 시간이 합쳐지게, 요일별 분과 저절로 적은 값을 기억해요 */
+  let dowMin = new Map<number, number>(), autoWeek = "", back = { dowMin, autoWeek };
+  function bulkReset(): void { undo = new Map(); dowMin = new Map(); autoWeek = ""; }
+  const undoBtn = h("button", { type: "button", class: "btn ghost sm", onclick: () => {
+    let n = 0;
+    edit((j, t) => {
+      for (const [d, was] of undo) if (JSON.stringify(j.days[d]) === was) { delete j.days[d]; n++; }
+      if (autoWeek !== back.autoWeek && t().week === autoWeek) t().week = back.autoWeek;
+    });
+    ({ dowMin, autoWeek } = back); const kept = undo.size - n; undo = new Map(); undoBtn.hidden = true;
+    if (open) { open = ""; renderCal(); }
+    toast(`채운 ${n}일을 되돌렸어요${kept ? `. 그 뒤에 고친 ${kept}일은 두었어요` : ""}`); focusIfLost(fillBtn);
+  } }, "채운 날 되돌리기");
   const fillBtn = h("button", { type: "button", class: "btn sm", onclick: () => {
     if (!pickDow.size) { toast("일하는 요일을 골라 주세요"); return; }
     const w = spanOf(bulk).work; if (!w) { toast("시작과 끝 시간을 확인해 주세요"); return; }
-    let days: string[] = [], put = "";
-    edit((j, t) => { days = fillDays(j, ym, [...pickDow], bulk, isDate(fromIn.value) ? fromIn.value : ""); if (days.length && !t().week) put = t().week = minHours(Math.min(w * pickDow.size, 99 * 60)); undo = days; });
-    undoBtn.hidden = !days.length; if (open) { open = ""; renderCal(); }
-    toast(days.length ? `${days.length}일을 채웠어요${put ? `. 1주에 정한 시간은 ${put}시간으로 적었어요` : ""}` : "채울 빈 날이 없어요");
+    let days: string[] = [], week = "";
+    edit((j, t) => {
+      days = fillDays(j, ym, [...pickDow], bulk, isDate(fromIn.value) ? fromIn.value : "");
+      if (!days.length) return;
+      back = { dowMin: new Map(dowMin), autoWeek }; undo = new Map(days.map((d) => [d, JSON.stringify(j.days[d])]));
+      for (const d of days) dowMin.set(dowOf(d), w);
+      const cur = t().week, all = minHours(Math.min([...dowMin.values()].reduce((a, b) => a + b, 0), 99 * 60));
+      if (!cur || cur === autoWeek) { t().week = autoWeek = all; week = `. 1주에 정한 시간은 ${all}시간으로 적었어요`; } else if (cur !== all) week = `. 1주에 정한 시간은 ${cur}시간 그대로예요`;
+    });
+    if (days.length) undoBtn.hidden = false;
+    if (open) { open = ""; renderCal(); }
+    toast(days.length ? `${days.length}일을 채웠어요${week}` : "채울 빈 날이 없어요");
   } }, "빈 날에 채우기");
   function renderBulk(): void {
-    fromIn.value = `${ym}-01`; undoBtn.hidden = !undo.length;
+    fromIn.value = `${ym}-01`; undoBtn.hidden = !undo.size;
     bulkBox.replaceChildren(h("div", { class: "lb-checks", role: "group", "aria-label": "일하는 요일" }, WEEK.map((i) => { const c = h("input", { type: "checkbox", "aria-label": `${DOW[i]}요일` }); c.checked = pickDow.has(i); c.addEventListener("change", () => { if (c.checked) pickDow.add(i); else pickDow.delete(i); }); return h("label", { class: "check-row" }, c, h("span", { "aria-hidden": "true" }, DOW[i])); })),
       timeRow("요일로 채울 ", bulk, (p) => { bulk = { ...bulk, ...p }; }));
   }
