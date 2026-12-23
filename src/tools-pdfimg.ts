@@ -33,7 +33,7 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
   const pwIn = h("input", { class: "input", type: "password", autocomplete: "new-password", "aria-label": "PDF 암호", spellcheck: "false", autocapitalize: "off" });
   const pwBad = h("p", { class: "hint bad", hidden: true, role: "alert" }, "암호가 맞지 않아요. 다시 넣어 주세요.");
   const pwBtn = h("button", { type: "button", class: "btn primary", onclick: () => submitPw() }, "열기");
-  pwIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitPw(); } });
+  pwIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submitPw(); } });
   const pwName = h("b", { style: "color:var(--ink)" });
   const pwPanel = h("div", { class: "panel hwp-pw", hidden: true },
     h("div", { class: "panel-head" }, h("div", { class: "muted" }, pwName), h("button", { type: "button", class: "btn ghost sm", onclick: () => { reset(); holdTaps(); focusIfLost(dz); } }, "다른 PDF")),

@@ -70,7 +70,7 @@ export function mountFee(root: HTMLElement): Mounted {
     if (num) inp.addEventListener("focus", () => { inp.value = get(); inp.select(); });
     inp.addEventListener("blur", () => { inp.value = show(); });
     inp.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       const all = [...form.querySelectorAll<HTMLInputElement>("input.input")].filter((x) => x.offsetParent && !x.disabled); all[all.indexOf(inp) + 1]?.focus();
     });
@@ -132,7 +132,7 @@ export function mountFee(root: HTMLElement): Mounted {
     bulk.value = "";
     toast(names.length > room ? `세대는 ${MAX_UNITS}곳까지라 ${room}세대만 더했어요` : `${names.length}세대를 더했어요`);
   }
-  bulk.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); addUnits(); } });
+  bulk.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); addUnits(); } });
   const unitPanel = h("details", { class: "panel" }, h("summary", {}, h("h2", {}, "세대"), unitSum), unitBox,
     h("div", { class: "fe-add" }, field("더할 호수", bulk), h("button", { type: "button", class: "btn", onclick: addUnits }, "더하기")),
     h("p", { class: "hint" }, "쉼표나 띄어쓰기로 여러 세대를 한 번에 적어요. 사람 수는 ‘사람 수대로’ 나눌 때만 써요."));

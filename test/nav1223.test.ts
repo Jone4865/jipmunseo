@@ -43,7 +43,7 @@ describe("도구 찾기", () => {
     expect(read("index.html")).toMatch(/<form class="find" id="find" role="search">\s*<label for="find-q">/);
     const app = read("src/app.ts"), fn = app.slice(app.indexOf("const findQ"), app.indexOf("/* 최근에 연 도구(3개)"));
     expect(fn).not.toMatch(/writePref|localStorage|fetch\(/);
-    expect(fn).toMatch(/if \(e\.isComposing\) return;/);
+    expect(fn).toMatch(/if \(e\.isComposing \|\| e\.keyCode === 229\) return;/);
   });
 });
 

@@ -61,7 +61,7 @@ export function mountLoan(root: HTMLElement): Mounted {
     if (num) inp.addEventListener("focus", () => { inp.value = get(); inp.select(); });
     inp.addEventListener("blur", () => { inp.value = show(); });
     inp.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       const all = [...form.querySelectorAll<HTMLInputElement>("input.input")].filter((x) => x.offsetParent && !x.disabled); all[all.indexOf(inp) + 1]?.focus();
     });

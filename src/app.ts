@@ -97,7 +97,7 @@ function mountFind(): void {
   // 한글을 조합하는 중의 Enter 는 글자를 끝내는 것이라 submit 이 오지 않아요
   form.addEventListener("submit", (e) => { e.preventDefault(); showFind(); findOut.querySelector<HTMLElement>("a")?.click(); });
   form.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Escape" && findQ.value) { e.preventDefault(); closeFind(true); findQ.focus(); return; }
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (!step || findOut.hidden) return;

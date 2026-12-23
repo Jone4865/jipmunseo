@@ -153,7 +153,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
         inp.addEventListener("blur", () => { inp.value = show(); });
       }
       inp.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.isComposing) return;
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         const all = [...list.querySelectorAll<HTMLInputElement>("input")], nx = all[all.indexOf(inp) + 1];
         if (nx) nx.focus(); else add(false);
