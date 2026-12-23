@@ -67,3 +67,11 @@ describe("알바 근무 기록: 나눠 채우기", () => {
     expect(s).toMatch(/ym = next; open = ""; bulkReset\(\); renderAll\(\);/);
   });
 });
+
+describe("알바 월급: 한 날만 적은 주의 주휴수당", () => {
+  it("주휴수당이 붙을 때 그 이유와 결근 표시 방법을 화면에 한 줄로 밝혀요", () => {
+    const src = read("tools-wage.ts");
+    expect(src).toMatch(/REST_ABSENT_NOTE\s*=\s*"[^"]*결근을 적지 않으면 붙으니[^"]*결근[^"]*표시해 주세요/);
+    expect(src).toMatch(/sum\.rest > 0 && REST_ABSENT_NOTE/);
+  });
+});

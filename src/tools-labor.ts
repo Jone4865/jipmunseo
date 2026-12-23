@@ -13,7 +13,7 @@ import { PAGE_W, commas, priceText, tooLong, INT_MAX, won } from "./estimate-lib
 import { LAW, ratesOf } from "./labor-rates.js";
 import {
   layoutLabor, payOf, weekMin, restMin, belowMin, dayOf, worked, spanOf, hm, datesOf, mondayOf, dowOf, shiftMonth, moveMonthDay, monthLabel, shortDate, isMinor, breakText,
-  readLabor, readSaved, readBoss, emptyLabor, emptyBoss, emptyOvr, laborFilled, TITLES, DOW, WEEK, CINS, KIND_LABEL, MAX_EXTRA,
+  readLabor, readSaved, readBoss, emptyLabor, emptyBoss, emptyOvr, laborFilled, payStartFrom, TITLES, DOW, WEEK, CINS, KIND_LABEL, MAX_EXTRA,
   type Deduct, type Extra, type Ins, type Kind, type Labor, type LaborType, type Ovr, type PaySum, type Saved,
 } from "./labor-lib.js";
 import type { Mounted } from "./app.js";
@@ -64,7 +64,7 @@ export function mountLabor(root: HTMLElement): Mounted {
     form.scrollIntoView({ block: "start" }); holdTaps();
   }
   /** 계약서의 사람 · 시급 · 시간으로 새 명세서를 써요 */
-  const payFrom = (d: Labor): Labor => { const f = fresh("pay"); return { ...structuredClone(d), id: f.id, type: "pay", month: f.month, payDate: f.payDate, days: {}, weeks: {}, ovr: emptyOvr(), memo: "" }; };
+  const payFrom = (d: Labor): Labor => { const f = fresh("pay"); return { ...structuredClone(d), id: f.id, type: "pay", start: payStartFrom(d), month: f.month, payDate: f.payDate, days: {}, weeks: {}, ovr: emptyOvr(), memo: "" }; };
   const nextPay = (d: Labor, n = 1): Labor => ({ ...structuredClone(d), id: newId(), month: shiftMonth(d.month, n), payDate: moveMonthDay(d.payDate, n), days: {}, weeks: {}, ovr: emptyOvr(), cuts: [] }); // 가불금 같은 공제는 그달만
 
   /* ───── 칸 ───── */

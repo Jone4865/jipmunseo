@@ -52,6 +52,8 @@ export function emptyLabor(id: string, type: LaborType, today: string, me: Boss 
     days: {}, weeks: {}, extras: [], ded: "none", ins: { np: true, hi: true, ei: true }, ovr: emptyOvr(), cuts: [],
   };
 }
+/** 계약서에서 명세서로 넘길 '일 시작한 날': 계약서 쓴 날이 그대로 들어간 칸(쓴 날과 같은 날)은 비워요. 안 비우면 이달 1일부터 시작 전날까지가 쉬는 날로 채워져요 */
+export const payStartFrom = (d: Pick<Labor, "start" | "sign">): string => (d.start && d.start !== d.sign ? d.start : "");
 export const laborFilled = (d: Labor): boolean => !!d.wage || d.sched.some((x) => x.on) || [...Object.values(d.w), d.place, d.job, d.memo].some((s) => !!s.trim()) || Object.keys(d.days).length > 0;
 
 /* ───── 날짜 · 시간 ───── */

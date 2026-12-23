@@ -25,6 +25,9 @@ const DED_HINT: Record<Deduct, string> = {
   ins: "보험료는 이 달 급여로 계산한 근로자 몫이에요. 명세서에 적힌 금액이 다르면 그대로 옮겨 적어 주세요.",
 };
 
+/** 한 날만 적은 주에도 주휴수당이 붙는 이유: 정한 날을 빠진 날은 직접 결근으로 표시하는 방식이에요 */
+const REST_ABSENT_NOTE = "정한 근무일을 다 일한 주에 붙어요(근로기준법 제55조, 시행령 제30조). 한 날만 적은 주도 결근을 적지 않으면 붙으니, 빠진 날은 '결근'으로 표시해 주세요.";
+
 export function mountWage(root: HTMLElement): Mounted {
   let book = readBook(readPref(PREF.wageBook)) ?? blankBook();
   let ym = today().slice(0, 7), gen = 0, busy = false, gone = false, noStore = false, sum: PaySum;
@@ -292,7 +295,7 @@ export function mountWage(root: HTMLElement): Mounted {
     termSum.textContent = wage ? `시급 ${won(wage)}원${t.week ? ` · 1주 ${hm(hoursMin(t.week))}` : ""}` : "시급을 적어 주세요";
     const low = belowMin(wage, `${ym}-01`, `${ym}-28`);
     setNote(wageNote, [low && `${low.year}년 최저임금 ${won(low.min)}원보다 ${won(low.min - wage)}원 낮아요.`, !ratesOf(ym) && `${ym.slice(0, 4)}년 최저임금과 보험료율은 넣지 않았어요.`]);
-    setNote(weekNote, [!sum.week ? "1주에 정한 시간은 계약서에 적힌 시간이에요. 적으면 주휴수당을 계산해요." : sum.rest ? `주휴수당은 한 주에 ${hm(sum.rest)} 치예요${wage ? `(${won(Math.ceil((wage * sum.rest) / 60))}원)` : ""}.` : "1주에 정한 시간이 15시간 미만이면 주휴수당이 없어요(근로기준법 제18조제3항)."]);
+    setNote(weekNote, [!sum.week ? "1주에 정한 시간은 계약서에 적힌 시간이에요. 적으면 주휴수당을 계산해요." : sum.rest ? `주휴수당은 한 주에 ${hm(sum.rest)} 치예요${wage ? `(${won(Math.ceil((wage * sum.rest) / 60))}원)` : ""}.` : "1주에 정한 시간이 15시간 미만이면 주휴수당이 없어요(근로기준법 제18조제3항).", sum.rest > 0 && REST_ABSENT_NOTE]);
     dedHint.textContent = DED_HINT[t.ded]; insBox.hidden = t.ded !== "ins";
     if (t.ded === "ins") {
       const auto = wageOf({ ...j, months: { ...j.months, [ym]: { ...t, ovr: { np: "", hi: t.ovr.hi, lt: "", ei: "", it: t.ovr.it, lit: "" } } } }, ym), autoHi = wageOf({ ...j, months: { ...j.months, [ym]: { ...t, ovr: { ...t.ovr, hi: "" } } } }, ym);

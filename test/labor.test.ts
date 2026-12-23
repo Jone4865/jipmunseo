@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import {
-  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, careRatio, isMinor, shiftMonth, moveMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, layoutContract, layoutPay,
+  spanOf, hm, weekMin, restMin, belowMin, payOf, insOf, careRatio, isMinor, shiftMonth, moveMonthDay, mondayOf, datesOf, readLabor, readSaved, emptyLabor, laborFilled, payStartFrom, layoutContract, layoutPay,
   type Labor, type Shift,
 } from "../src/labor-lib.js";
 import { RATES, PENSION_BOUNDS, ratesOf } from "../src/labor-rates.js";
@@ -183,4 +183,22 @@ describe("이어진 곳", () => {
     expect(read("public/privacy.html")).toContain("근로계약서 · 임금명세서");
   });
   it("법률 자문으로 보이는 말을 쓰지 않아요", () => { for (const f of ["public/labor.html", "src/tools-labor.ts", "src/labor-lib.ts"]) expect(fs.readFileSync(f, "utf8")).not.toMatch(/법적 효력|위법|불법|자문|상담|안심|걱정/); });
+});
+
+describe("계약서에서 명세서로 넘길 때 시작일", () => {
+  it("계약서 쓴 날이 그대로 들어간 시작일은 비워서, 이달 1일부터 쉬는 날로 채워지지 않아요", () => {
+    const c = { ...emptyLabor("c", "contract", "2026-12-22"), wage: "10320", month: "2026-12" };
+    c.sched[1] = sh("09:00", "13:00"); c.sched[3] = sh("09:00", "13:00");
+    expect(c.start).toBe("2026-12-22");
+    expect(payStartFrom(c)).toBe("");
+    const before = payOf({ ...c, type: "pay", start: c.start });
+    const after = payOf({ ...c, type: "pay", start: payStartFrom(c) });
+    expect(after.work).toBeGreaterThan(before.work); // 1~21일도 근무일로 셈
+    expect(payOf({ ...c, type: "pay", start: "2026-12-10" }).work).toBeGreaterThan(before.work);
+  });
+  it("계약서 쓴 날과 다르게 정한 시작일은 그대로 넘겨요", () => {
+    expect(payStartFrom({ start: "2026-12-10", sign: "2026-12-22" })).toBe("2026-12-10");
+    expect(payStartFrom({ start: "2027-01-05", sign: "2026-12-22" })).toBe("2027-01-05");
+    expect(payStartFrom({ start: "", sign: "2026-12-22" })).toBe("");
+  });
 });
