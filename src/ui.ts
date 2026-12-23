@@ -515,8 +515,8 @@ export function runPdf<T = unknown>(op: string, args: unknown, transfer: Transfe
 /* ───── PDF.js (썸네일) ───── */
 let pdfjsP: Promise<PdfjsModule> | null = null;
 export function loadPdfjs(): Promise<PdfjsModule> {
-  pdfjsP ||= vendorImport<PdfjsModule>("/vendor/pdfjs/pdf.min.mjs").then((m) => {
-    m.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+  pdfjsP ||= vendorImport<PdfjsModule>("/vendor/pdfjs-4.10.38/pdf.min.mjs").then((m) => {
+    m.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs-4.10.38/pdf.worker.min.mjs";
     return m;
   }).catch((e) => { pdfjsP = null; throw new Error("PDF 미리보기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
   return pdfjsP;
@@ -527,7 +527,7 @@ export async function openPdfjs(buf: ArrayBuffer, password?: string): Promise<Pd
   const pdfjs = await loadPdfjs();
   try {
     return await pdfjs.getDocument({
-      data: buf, cMapUrl: "/vendor/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/vendor/pdfjs/standard_fonts/",
+      data: buf, cMapUrl: "/vendor/pdfjs-4.10.38/cmaps/", cMapPacked: true, standardFontDataUrl: "/vendor/pdfjs-4.10.38/standard_fonts/",
       isEvalSupported: false, enableXfa: false, ...(password ? { password } : {}),
     }).promise;
   } catch (e) {

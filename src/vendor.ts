@@ -11,7 +11,7 @@ export const vendorImport = <T>(url: string): Promise<T> =>
 /* ───── pdf-lib 1.17.1: PDF 워커에서만 써서 타입은 src/pdf-lib.d.ts 의 "vendor:pdf-lib" 모듈에 있어요 ───── */
 export type { PdfLibDocument, PdfLibPage, PdfLibModule } from "vendor:pdf-lib";
 
-/* ───── PDF.js (/vendor/pdfjs/pdf.min.mjs) ───── */
+/* ───── PDF.js (/vendor/pdfjs-4.10.38/pdf.min.mjs) ───── */
 export interface PdfjsViewport { width: number; height: number }
 export interface PdfjsPage {
   getViewport(o: { scale: number }): PdfjsViewport;
