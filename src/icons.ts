@@ -18,6 +18,8 @@ export const ICONS: Record<string, string> = {
   shield: `<svg viewBox="0 0 24 24" ${P}><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>`,
   back: `<svg viewBox="0 0 24 24" ${P} width="16" height="16"><path d="M15 6l-6 6 6 6"/></svg>`,
   next: `<svg viewBox="0 0 24 24" ${P} width="16" height="16"><path d="M9 6l6 6-6 6"/></svg>`,
+  /** 첫 화면 '도구 찾기' 칸(index.html 에 붙여 넣음) */
+  find: `<svg viewBox="0 0 24 24" ${P}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,
   /** 글 속 화살표(→ 자리). 크기는 CSS .arr svg */
   arrow: `<svg viewBox="0 0 24 24" ${P}><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg>`,
   /** 후원 링크 커피잔: 반듯한 머그 + 받침 + 김 두 줄 */

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "집문서",
   "short_name": "집문서",
-  "description": "HWP 파일을 열어 PDF·Word로 저장하고, PDF를 합치거나 나누고 용량을 줄여요.",
+  "description": "HWP 파일을 열어 PDF·Word로 저장하고, PDF를 합치거나 나눠요. 견적서와 근로계약서를 쓰고 알바 월급과 관리비를 계산해요.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

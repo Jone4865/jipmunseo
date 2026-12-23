@@ -175,7 +175,9 @@ describe("쪽 배치", () => {
 describe("이어진 곳", () => {
   it("안내 페이지 · 서비스 워커 · 사이트맵 · 처리방침", () => {
     const read = (f: string) => fs.readFileSync(f, "utf8");
-    expect(read("public/labor.html")).toContain('href="/#labor"'); expect(read("public/labor.html")).not.toMatch(/견적|estimate/);
+    expect(read("public/labor.html")).toContain('href="/#labor"'); 
+    // 견적서 안내를 본떠 만들 때 남은 글이 없는지 — 다른 도구로 가는 '같이 쓰는 도구'와 푸터는 빼고 봐요
+    expect(read("public/labor.html").replace(/<section class="related-wrap"[\s\S]*?<\/section>|<footer>[\s\S]*<\/footer>/g, "")).not.toMatch(/견적|estimate/);
     expect(read("config/sw.js")).toContain("'/labor': './labor'"); expect(read("config/sw-plugin.ts")).toContain('"labor.html": "./labor"');
     expect(read("public/sitemap.xml")).toContain("/labor</loc>"); expect(read("index.html")).toContain('href="/labor"');
     expect(read("public/privacy.html")).toContain("근로계약서 · 임금명세서");

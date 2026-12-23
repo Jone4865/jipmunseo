@@ -8,7 +8,7 @@ import { mountBg } from "./tools-bg.js";
 import { mountMask } from "./tools-mask.js";
 import { mountPdfToImg } from "./tools-pdfimg.js";
 import { art } from "./art.js";
-import { TOOL_INFO, toolGridHtml } from "./tool-list.js";
+import { TOOL_INFO, TOOL_GROUPS, TOOL_FIND, toolGridHtml, toolsIn, findTools, toolForHash } from "./tool-list.js";
 import { toolsForFiles, noToolMessage, sayArrows, nextToolsFor, pickNextSource } from "./lib.js";
 import { stampResult } from "./motion.js";
 import { PREF, readPref, writePref, pushRecent, parseRecent } from "./prefs.js";
@@ -21,7 +21,7 @@ interface Tool { id: string; title: string; desc: string; mount: (body: HTMLElem
 function lazyMount(load: () => Promise<(body: HTMLElement) => Mounted | void>): (body: HTMLElement) => Mounted {
   return (body) => {
     let inner: Mounted | null = null, gone = false;
-    body.append(h("p", { class: "hint", style: "color:var(--mat-muted)" }, "도구를 여는 중…"));
+    body.append(h("p", { class: "hint tool-loading", style: "color:var(--mat-muted)" }, "도구를 여는 중…"));
     load().then((mount) => { if (gone) return; body.replaceChildren(); inner = mount(body) || {}; })
       .catch(() => { if (!gone) body.replaceChildren(loadFailBox(navigator.onLine !== false)); });
     return { unmount: () => { gone = true; inner?.unmount?.(); } };
@@ -62,6 +62,49 @@ if (!grid.querySelector(".tool-item")) grid.innerHTML = toolGridHtml();
 if (typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches) {
   const bt = document.querySelector(".bench-title");
   if (bt) bt.textContent = "작업대 · 쓸 도구를 고르거나, 파일을 이 화면에 끌어다 놓으세요";
+}
+
+/**
+ * 첫 화면 '도구 찾기'(2026-12-23) — 이름을 몰라도 하려는 일(주휴수당·누끼·용량)로 찾아요. 적은 말은 어디에도 남기지 않아요.
+ * 칸은 index.html 에 있고(화면 코드를 받는 동안 밀리지 않게), 결과는 아래로 펼쳐져서 다른 것을 밀지 않아요
+ */
+const findQ = $id("find-q") as HTMLInputElement;
+const findOut = $id("find-out");
+let findSay = 0;
+function closeFind(clear = false): void {
+  if (clear) findQ.value = "";
+  clearTimeout(findSay);
+  findOut.hidden = true;
+}
+function showFind(): void {
+  const q = findQ.value.trim();
+  if (!q) { closeFind(); findOut.replaceChildren(); return; }
+  const hits = findTools(q).slice(0, 6);
+  findOut.replaceChildren(...(hits.length
+    ? hits.map((t) => h("a", { href: `#${t.id}` }, h("span", { html: art(t.id), style: "display:contents" }), h("span", {}, h("b", {}, ...arrowed(t.title)), h("small", {}, t.desc))))
+    : [h("p", {}, "맞는 도구를 찾지 못했어요. 다른 말로 적거나 아래 목록에서 골라 주세요.")]));
+  findOut.hidden = false;
+  clearTimeout(findSay);
+  findSay = window.setTimeout(() => { $id("sr-status").textContent = hits.length ? `도구 ${hits.length}개: ${hits.map((t) => sayArrows(t.title)).join(", ")}` : "맞는 도구가 없어요"; }, 500);
+}
+function mountFind(): void {
+  const form = $id("find") as HTMLFormElement;
+  findQ.addEventListener("input", showFind);
+  findQ.addEventListener("focus", () => { if (findOut.hidden) showFind(); });
+  // 한글을 조합하는 중의 Enter 는 글자를 끝내는 것이라 submit 이 오지 않아요
+  form.addEventListener("submit", (e) => { e.preventDefault(); showFind(); findOut.querySelector<HTMLElement>("a")?.click(); });
+  form.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Escape" && findQ.value) { e.preventDefault(); closeFind(true); findQ.focus(); return; }
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step || findOut.hidden) return;
+    const stops: HTMLElement[] = [findQ, ...findOut.querySelectorAll<HTMLElement>("a")];
+    const to = stops[stops.indexOf(document.activeElement as HTMLElement) + step];
+    if (to) { e.preventDefault(); to.focus(); }
+  });
+  form.addEventListener("focusout", (e) => { if (e.relatedTarget instanceof Node && !form.contains(e.relatedTarget)) closeFind(); });
+  document.addEventListener("pointerdown", (e) => { if (e.target instanceof Node && !form.contains(e.target)) closeFind(); });
+  if (findQ.value) showFind(); // 화면 코드를 받기 전에 적기 시작했으면 바로 보여 줘요
 }
 
 /* 최근에 연 도구(3개) — 첫 화면 소개 아래 칩. 도구 이름만 기억해요(prefs.ts) */
@@ -171,10 +214,38 @@ let shownTool: string | null = null;
 /** 위쪽 '집문서' 글자를 눌렀으면 첫 화면 맨 위로(쓰던 도구 칸으로 내려가지 않아요) */
 let toTop = false;
 document.querySelector(".brand")?.addEventListener("click", () => { toTop = !!shownTool; });
+/** 묶음 링크(위쪽 '계산', 작업대 위 알약)를 눌러서 왔으면 쓰던 도구 칸이 아니라 그 묶음으로 */
+let toGroup = false;
+const isGroup = (id: string): boolean => TOOL_GROUPS.some((g) => g.id === id);
+document.addEventListener("click", (e) => {
+  const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href^="#g-"]') : null;
+  if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  toGroup = true;
+  if (a.hash === location.hash) { e.preventDefault(); route(); } // 같은 묶음을 다시 누르면 hashchange 가 오지 않아요
+});
+function goGroup(id: string): void {
+  $id(id).scrollIntoView();
+  $id(`${id}-t`).focus({ preventScroll: true });
+}
+
+/** 도구 아래의 '같이 쓰는 도구' — 그 도구를 쓴 사람이 이어서 할 만한 것 두셋 */
+function relatedBox(id: string): HTMLElement {
+  return h("section", { class: "related-wrap", "aria-labelledby": "related-t" }, h("h2", { id: "related-t" }, "같이 쓰는 도구"),
+    h("div", { class: "related" }, ...TOOL_FIND[id].next.map((n) => h("a", { href: `#${n}` }, h("b", {}, ...arrowed(byId[n].title)), h("span", {}, byId[n].desc)))));
+}
 
 function route(first = false) {
-  const id = location.hash.slice(1);
+  let id = location.hash.slice(1);
+  if (!byId[id]) {
+    // 한글로 적은 주소(#견적)는 원래 주소(#estimate)로 바꿔 열어요. 기록을 하나 더 쌓지 않아서 뒤로 가기가 막히지 않아요
+    const alias = isGroup(id) || id === "tools" ? null : toolForHash(id);
+    if (alias) { id = alias; try { history.replaceState(history.state, "", `#${id}`); } catch {} }
+  }
   const tool = byId[id];
+  const group = !tool && isGroup(id) && (toGroup || first || !shownTool);
+  toGroup = false;
+  // 첫 화면 안에서 묶음으로 옮겨 갈 때는 화면이 바뀌지 않아서 누름을 거르지 않아요
+  if (group && !first && !shownTool) { goGroup(id); return; }
   // 도구 카드·'모든 도구'를 두 번 톡톡 누르면 두 번째 누름이 새 화면의 파일 넣는 곳(파일 고르기 창)이나 도구 카드에 닿았어요(처음 열 때는 거르지 않아요)
   if (!first) holdTaps();
   if (active) { try { active.unmount?.(); } catch {} active = null; }
@@ -186,11 +257,12 @@ function route(first = false) {
     // '모든 도구'·뒤로 가기로 돌아오면 초점이 사라진 도구 화면과 함께 문서 맨 앞으로 빠져, 키보드·화면 읽기로는 어디인지 몰랐어요(QA 6바퀴)
     // → 방금 쓴 도구 칸으로 초점과 화면을 돌려요. 위쪽 '집문서' 글자처럼 초점이 남아 있는 곳에서 왔으면 맨 위로
     const from = shownTool; shownTool = null;
-    const card = from && !toTop ? grid.querySelector<HTMLElement>(`a[href="#${from}"]`) : null;
+    const card = from && !toTop && !group ? grid.querySelector<HTMLElement>(`a[href="#${from}"]`) : null;
     toTop = false;
     focusIfLost(card);
-    if (id && document.getElementById(id)) $id(id).scrollIntoView();
+    if (group) goGroup(id);
     else if (card && document.activeElement === card) card.scrollIntoView({ block: "center" });
+    else if (id && document.getElementById(id)) $id(id).scrollIntoView();
     else window.scrollTo(0, 0);
     return;
   }
@@ -201,9 +273,11 @@ function route(first = false) {
     h("a", { class: "back", href: "#" }, h("span", { html: ICONS.back, style: "display:contents" }), "모든 도구"),
     h("div", { class: "tool-head" }, h("span", { html: art(tool.id), style: "display:contents" }),
       h("div", {}, h("h1", { id: "tool-title", tabindex: "-1" }, ...arrowed(tool.title)), h("p", {}, tool.desc))),
-    h("div", { class: "mat work" }, body)));
+    h("div", { class: "mat work" }, body), relatedBox(tool.id)));
   other.hidden = false;
-  other.replaceChildren(...TOOLS.filter((t) => t.id !== id).map((t) => h("a", { href: `#${t.id}` }, ...arrowed(t.title))));
+  other.replaceChildren(...TOOL_GROUPS.map((g) => h("div", { class: "other-group", role: "group", "aria-labelledby": `other-${g.id}` }, h("span", { id: `other-${g.id}` }, g.title),
+    ...toolsIn(g.id).filter((t) => t.id !== id).map((t) => h("a", { href: `#${t.id}` }, ...arrowed(t.title))))));
+  closeFind(true);
   active = tool.mount(body) || {};
   recent = pushRecent(recent, id);
   writePref(PREF.recent, JSON.stringify(recent));
@@ -218,6 +292,7 @@ function route(first = false) {
 window.addEventListener("hashchange", () => route());
 route(true);
 mountHeroStart();
+mountFind();
 
 /* 안내 페이지(/hwp)에서 고른 파일 — 넘어오는 동안만 IndexedDB 에 두고 꺼내자마자 지워요(src/handoff.ts, 처리방침 '넣은 파일').
    첫 화면 무게를 그대로 두려고 표시(sessionStorage 'jms.handoff' = HANDOFF_FLAG)나 남은 저장소가 있을 때만 코드를 받아요 */
