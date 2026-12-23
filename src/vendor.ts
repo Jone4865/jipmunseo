@@ -30,7 +30,7 @@ export interface PdfjsModule {
   GlobalWorkerOptions: { workerSrc: string };
   getDocument(o: {
     data: ArrayBuffer; cMapUrl: string; cMapPacked: boolean; standardFontDataUrl: string;
-    isEvalSupported: boolean; enableXfa: boolean;
+    isEvalSupported: boolean; enableXfa: boolean; password?: string;
   }): { promise: Promise<PdfjsDocument> };
 }
 

@@ -107,6 +107,10 @@ export function safeName(name: unknown): string {
 
 /** 암호가 걸렸거나 편집만 잠긴 PDF. 편집만 잠긴 것은 열 때 암호를 묻지 않아서, 까닭을 같이 적어요 */
 export const PDF_LOCKED = "암호가 걸렸거나 편집이 잠긴 PDF예요. 잠금을 푼 뒤 다시 넣어 주세요.";
+/** PDF.js 허용 목록의 인쇄 표시(PermissionFlag.PRINT). 목록이 null 이면 잠기지 않은 PDF 예요 */
+export const PDF_PRINT = 4;
+export const printAllowed = (perms: readonly number[] | null): boolean => !perms || perms.includes(PDF_PRINT);
+export const PDF_NO_PRINT = "인쇄가 막힌 PDF라 이미지로 바꿀 수 없어요. 문서를 보낸 곳에 인쇄할 수 있는 파일을 부탁해 주세요.";
 /**
  * 브라우저가 던진 영어 오류를 까닭이 보이는 말로(극단 입력 12-22). 예전에는 'Array buffer allocation failed' 같은 글이 그대로 보였어요.
  * 우리가 적은 한국어 오류는 그대로 둬요

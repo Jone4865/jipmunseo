@@ -521,15 +521,17 @@ export function loadPdfjs(): Promise<PdfjsModule> {
   }).catch((e) => { pdfjsP = null; throw new Error("PDF 미리보기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
   return pdfjsP;
 }
-export async function openPdfjs(buf: ArrayBuffer): Promise<PdfjsDocument> {
+/** 열 때 암호를 묻는 PDF. 글은 그대로라 암호를 받지 않는 도구는 예전처럼 알려요. wrong 은 넣은 암호가 틀렸을 때 */
+export class PdfPasswordError extends Error { constructor(readonly wrong: boolean) { super(PDF_LOCKED); } }
+export async function openPdfjs(buf: ArrayBuffer, password?: string): Promise<PdfjsDocument> {
   const pdfjs = await loadPdfjs();
   try {
     return await pdfjs.getDocument({
       data: buf, cMapUrl: "/vendor/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/vendor/pdfjs/standard_fonts/",
-      isEvalSupported: false, enableXfa: false,
+      isEvalSupported: false, enableXfa: false, ...(password ? { password } : {}),
     }).promise;
   } catch (e) {
-    if (e && (e as Error).name === "PasswordException") throw new Error(PDF_LOCKED);
+    if (e && (e as Error).name === "PasswordException") throw new PdfPasswordError(!!password);
     throw new Error("PDF를 읽지 못했어요. 파일이 깨졌거나 PDF가 아닐 수 있어요.");
   }
 }

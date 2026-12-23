@@ -1,14 +1,14 @@
 // PDF → 이미지: 쪽마다 JPG 한 장(고도화 12-22). 사진만 받는 신청 화면·카톡에 PDF 서류를 낼 때 써요.
 // 그리기는 PDF.js(ui.ts renderPdfPage — 용량 줄이기의 '쪽을 통째로 이미지로'와 같은 길), 여러 장은 ZIP(라이브러리도 그대로)이에요.
-import { h, stickyActions, icon, ICONS, dropzone, progress, alertBox, errMsg, resultItem, seg, filterFiles, LIMITS, openPdfjs, renderPdfPage, canvasToBlob, thumbRenderer, makeZip, focusIfLost, once, toast, IS_IOS, type ThumbRenderer } from "./ui.js";
+import { h, stickyActions, icon, ICONS, dropzone, progress, alertBox, errMsg, resultItem, seg, filterFiles, LIMITS, openPdfjs, renderPdfPage, canvasToBlob, thumbRenderer, makeZip, focusIfLost, once, toast, IS_IOS, PdfPasswordError, type ThumbRenderer } from "./ui.js";
 import { holdTaps } from "./tap.js";
-import { formatSize, parseRanges, rangesToSet, formatRanges, outName, pageImageNames } from "./lib.js";
+import { formatSize, parseRanges, rangesToSet, formatRanges, outName, pageImageNames, printAllowed, PDF_NO_PRINT } from "./lib.js";
 import { maxExportPages, type HwpDpi } from "./hwp-lib.js";
 import { mayShare, shareFiles } from "./hwp-export-ui.js";
 import type { PdfjsDocument } from "./vendor.js";
 import type { Mounted } from "./app.js";
 
-interface Open { file: File; doc: PdfjsDocument; pages: number; renderer: ThumbRenderer }
+interface Open { file: File; doc: PdfjsDocument; pages: number; renderer: ThumbRenderer; locked: boolean }
 const DPI_HINT: Record<HwpDpi, string> = {
   150: "화면에서 읽고 올리기에 알맞아요(A4 한 쪽이 약 1240×1754px).",
   200: "작은 글씨가 많은 서류에 좋아요(A4 한 쪽이 약 1654×2339px).",
@@ -28,6 +28,28 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
   const prog = progress(() => { stale(); toast("만들던 것을 취소했어요"); focusIfLost(go); });
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", multiple: false, title: "이미지로 바꿀 PDF 하나를 끌어다 놓으세요", sub: "또는 눌러서 고르기", onFiles: (f) => load(f[0]) });
+  /* 암호 칸: 한글 문서 뷰어와 같은 모양. <form> 으로 감싸지 않아요(Enter 는 keydown) */
+  let waiting: File | null = null;
+  const pwIn = h("input", { class: "input", type: "password", autocomplete: "new-password", "aria-label": "PDF 암호", spellcheck: "false", autocapitalize: "off" });
+  const pwBad = h("p", { class: "hint bad", hidden: true, role: "alert" }, "암호가 맞지 않아요. 다시 넣어 주세요.");
+  const pwBtn = h("button", { type: "button", class: "btn primary", onclick: () => submitPw() }, "열기");
+  pwIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitPw(); } });
+  const pwName = h("b", { style: "color:var(--ink)" });
+  const pwPanel = h("div", { class: "panel hwp-pw", hidden: true },
+    h("div", { class: "panel-head" }, h("div", { class: "muted" }, pwName), h("button", { type: "button", class: "btn ghost sm", onclick: () => { reset(); holdTaps(); focusIfLost(dz); } }, "다른 PDF")),
+    h("p", { style: "margin:0 0 10px" }, "암호가 걸린 PDF예요. 열 때 쓰는 암호를 넣어 주세요."),
+    h("div", { class: "hwp-pw-row" }, pwIn, pwBtn), pwBad,
+    h("p", { class: "hint" }, "암호는 PDF를 여는 데만 쓰고 저장하지 않아요."));
+  function askPw(file: File, wrong: boolean): void {
+    waiting = file; dz.hidden = true; pwPanel.hidden = false; pwName.textContent = file.name;
+    pwBad.hidden = !wrong; pwIn.value = ""; pwBtn.disabled = false; pwIn.focus();
+  }
+  function submitPw(): void {
+    const pw = pwIn.value;
+    if (!pw || !waiting || pwBtn.disabled) { pwIn.focus(); return; }
+    pwBtn.disabled = true; pwBad.hidden = true;
+    void open(waiting, pw);
+  }
   const fileLine = h("div", { class: "muted", tabindex: "-1" });
   const dpiHint = h("div", { class: "hint" }, DPI_HINT[dpi]);
   const dpiSeg = seg<HwpDpi>([{ value: 150, label: "보통" }, { value: 200, label: "선명하게" }, { value: 300, label: "인쇄용" }], dpi, (v) => { dpi = v; dpiHint.textContent = DPI_HINT[v]; stale(); });
@@ -48,7 +70,7 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
       h("div", { class: "panel-head" }, fileLine, h("button", { type: "button", class: "btn ghost sm", onclick: () => { reset(); holdTaps(); focusIfLost(dz); } }, "다른 PDF")),
       h("div", { class: "opts" }, h("div", { class: "opt" }, h("span", { class: "lbl" }, "선명도"), dpiSeg, dpiHint), rangeOpt)),
     pagesPanel, stickyActions(go));
-  root.append(dz, err.el, work, prog.el, out);
+  root.append(dz, err.el, pwPanel, work, prog.el, out);
 
   rangeIn.addEventListener("input", () => {
     if (!cur) return;
@@ -79,18 +101,23 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
     gen++; busy = false; prog.hide();
     if (cur) { cur.renderer.destroy(); cur.doc.destroy?.(); cur = null; }
     sel.clear(); out.replaceChildren(); err.hide(); grid.replaceChildren();
-    work.hidden = true; dz.hidden = false; rangeIn.value = ""; badRange = false;
+    work.hidden = true; pwPanel.hidden = true; pwIn.value = ""; waiting = null; dz.hidden = false; rangeIn.value = ""; badRange = false;
   }
   async function load(file: File): Promise<void> {
     err.hide(); out.replaceChildren();
     if (!filterFiles([file], ["pdf"], LIMITS.pdfFile, (m) => err.show(m)).length) return;
     reset();
+    await open(file);
+  }
+  async function open(file: File, password?: string): Promise<void> {
     const g = gen;
     try {
       prog.set(null, "PDF 여는 중…");
-      const doc = await openPdfjs(await file.arrayBuffer());
-      if (g !== gen) { doc.destroy?.(); return; }
-      cur = { file, doc, pages: doc.numPages, renderer: thumbRenderer(doc) };
+      const doc = await openPdfjs(await file.arrayBuffer(), password);
+      const allowed = !password || printAllowed(await doc.getPermissions());
+      if (g !== gen || !allowed) { doc.destroy?.(); if (g !== gen) return; throw new Error(PDF_NO_PRINT); }
+      pwPanel.hidden = true; pwIn.value = ""; waiting = null;
+      cur = { file, doc, pages: doc.numPages, renderer: thumbRenderer(doc), locked: !!password };
       const { renderer, pages } = cur;
       dz.hidden = true; work.hidden = false;
       fileLine.replaceChildren(h("b", { style: "color:var(--ink)" }, file.name), ` · ${pages}쪽 · ${formatSize(file.size)}`);
@@ -108,13 +135,17 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
       sel = all(); syncSel(true);
       focusIfLost(fileLine);
       prog.hide();
-    } catch (e) { if (g === gen) { reset(); err.show(errMsg(e)); } }
+    } catch (e) {
+      if (g !== gen) return;
+      if (e instanceof PdfPasswordError) { prog.hide(); askPw(file, e.wrong); return; }
+      reset(); err.show(errMsg(e));
+    }
   }
 
   async function run(): Promise<void> {
     if (!cur || busy) return;
     err.hide(); out.replaceChildren();
-    const g = gen, { file, doc, pages } = cur, list = [...sel].sort((a, b) => a - b), at = dpi;
+    const g = gen, { file, doc, pages, locked } = cur, list = [...sel].sort((a, b) => a - b), at = dpi;
     busy = true; prog.canStop(true); update();
     try {
       const names = pageImageNames(file.name, list, pages);
@@ -134,6 +165,7 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
         if (g !== gen) return;
         box.append(resultItem({ name: outName(file.name, "이미지", "zip"), blob: zip, extra: `JPG ${items.length}장 묶음` }));
       }
+      if (locked) box.append(h("p", { class: "hint" }, "바꾼 JPG에는 암호가 걸려 있지 않아요. 다른 사람에게 보낼 때 주의해 주세요."));
       const send = shareable(items);
       if (send) box.append(h("div", { class: "row", style: "margin:10px 0" }, h("button", { type: "button", class: "btn", onclick: once(async () => {
         if (await shareFiles(send) === "failed") toast("공유하지 못했어요. 내려받아서 보내 주세요.");

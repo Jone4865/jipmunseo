@@ -46,7 +46,7 @@ export const TOOL_FIND: Readonly<Record<string, ToolFind>> = {
   "pdf-split": { group: "g-pdf", words: "나누기 분할 쪼개기 자르기 추출 삭제 페이지빼기 쪽빼기", next: ["pdf-organize", "pdf-merge", "pdf-to-img"] },
   "pdf-organize": { group: "g-pdf", words: "회전 돌리기 방향 순서 정렬 옮기기 페이지삭제", next: ["pdf-split", "pdf-merge", "pdf-compress"] },
   "img-to-pdf": { group: "g-pdf", words: "사진pdf 사진을pdf로 jpg png 스캔 사진묶기 pdf만들기 heic", next: ["pdf-merge", "pdf-compress", "id-mask"] },
-  "pdf-to-img": { group: "g-pdf", words: "pdf사진 pdf를사진으로 jpg로 그림 캡처", next: ["img-compress", "pdf-split", "img-to-pdf"] },
+  "pdf-to-img": { group: "g-pdf", words: "pdf사진 pdf를사진으로 jpg로 그림 캡처 암호 비밀번호 잠긴", next: ["img-compress", "pdf-split", "img-to-pdf"] },
   "estimate": { group: "g-make", words: "견적 견적서 거래명세서 거래명세표 명세표 납품 사업자 부가세 세금 인테리어", next: ["pdf-merge", "img-to-pdf", "labor"] },
   "labor": { group: "g-make", words: "근로 근로계약서 계약서 임금명세서 급여명세서 표준근로계약서 사장 직원 아르바이트 알바계약서 4대보험", next: ["wage", "id-mask", "estimate"] },
   "loan": { group: "g-make", words: "차용 차용증서 금전소비대차 금전소비대차계약서 빌린돈 빌려준돈 가족간차용증 무이자 상환 상환표 상환스케줄 원리금균등 원금균등 이자계산 대출이자 채무 채권 갚기", next: ["pdf-merge", "id-mask"] },
