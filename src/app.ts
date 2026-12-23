@@ -12,6 +12,8 @@ import { TOOL_INFO, TOOL_GROUPS, TOOL_FIND, toolGridHtml, toolsIn, findTools, to
 import { toolsForFiles, noToolMessage, sayArrows, nextToolsFor, pickNextSource } from "./lib.js";
 import { stampResult } from "./motion.js";
 import { PREF, readPref, writePref, pushRecent, parseRecent } from "./prefs.js";
+// 여기까지 왔으면 화면 코드를 다 받은 거예요 — index.html 의 '다시 불러오기' 안내를 치워요
+document.getElementById('bootLate')?.remove();
 
 /** 도구 화면이 돌려주는 것 (없으면 {}) */
 export interface Mounted { unmount?: () => void; onPaste?: (files: File[]) => void }
