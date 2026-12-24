@@ -218,7 +218,7 @@ export function mountLoan(root: HTMLElement): Mounted {
     const s = JSON.stringify([l.id, l.paid.map((p) => p.id)]);
     if (s !== shape) { shape = s; rows = []; paidBox.replaceChildren(...l.paid.map((p, i) => paidRow(p.id, i))); }
     still.forEach((f) => f()); rows.forEach((f) => f());
-    lPick.hidden = book.list.length < 2; addL.disabled = book.list.length >= MAX_LOANS; delL.hidden = !loanFilled(l); pickPanel.hidden = lPick.hidden && delL.hidden;
+    lPick.hidden = book.list.length < 2; addL.disabled = book.list.length >= MAX_LOANS; delL.hidden = !loanFilled(l); // 윗줄(새 차용증)은 늘 보여요 — 금액 첫 글자를 적는 순간 이 줄이 생기면서 적던 칸이 아래로 밀렸어요(12-24 화면 QA)
     lSel.replaceChildren(...book.list.map((x, i) => h("option", { value: x.id }, loanName(x, i)))); lSel.value = l.id;
     amtKo.textContent = Number(l.amt) ? `${koreanNumber(Number(l.amt))}원` : "";
     freeSeg.setValue(l.free); rateF.hidden = l.free; way.value = l.way; miss.value = l.miss;

@@ -169,6 +169,9 @@ kbd { font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; backgroun
 footer { border-top: 1px solid var(--line2); padding: 24px 0 44px; color: var(--muted); font-size: 0.8125rem; }
 footer p { margin: 4px 0; }
 footer a { color: var(--ink); }
+/* 안내 링크는 이름 안에도 가운뎃점이 있어(견적서 · 거래명세서) 점으로 나누면 어디서 끊기는지 헷갈리고, 좁은 화면에선 점이 줄 끝에 혼자 남았어요 — 간격으로 나눠요 */
+footer .foot-guides { display: flex; flex-wrap: wrap; gap: 0 18px; }
+@media (max-width: 520px) { footer .foot-brk { display: block; } footer .foot-brk > .sep { display: none; } }
 /* 푸터 글 링크 누르는 영역 44px (QA 12-22 C) */
 footer p:nth-last-child(-n+3) a, footer p:nth-last-child(4) a { display: inline-flex; align-items: center; min-height: 44px; }
 /* <nav> 라서 위의 nav(양 끝 정렬) 규칙을 덮어써요 — 안 그러면 줄마다 칩이 양 끝으로 벌어져요 */
