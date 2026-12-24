@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
+import { inlineFirstCss } from "./inline-css.js";
 
 /** 미리 받지 않는 것: 서비스 워커 자신·서버 설정·검색용 파일·공유 그림·라이선스 원문, vendor(23MB — 그 도구를 한 번 쓰면 저장해요), 없는 주소 화면,
  *  한글 더 글꼴(jl-sans-ko 349KB — 파일 이름·워터마크에 첫 글꼴에 없는 한글이 나올 때만 받고, 받으면 저장해요),
@@ -50,6 +51,7 @@ export function swPlugin(): Plugin {
     configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); },
     closeBundle() {
       hashStyles(outDir); // 목록보다 먼저(바뀐 이름이 목록에 들어가게)
+      inlineFirstCss(outDir); // 첫 화면 CSS 를 index.html 안에(CSS 왕복 한 번 줄임, 12-24 속도 9차). 해시 CSS 파일은 그대로 남아요
       const list = precacheList(outDir);
       const hash = createHash("sha256");
       for (const k of list) {
