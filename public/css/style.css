@@ -579,6 +579,8 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 .ln-pay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .ln-pay .icon-btn { width: 44px; height: 44px; }
 .ln-pay input[type="date"] { appearance: none; -webkit-appearance: none; padding-inline: 8px; text-align: left; }
+/* 좁은 화면: 세 칸이면 날짜가 연도만 보여서 날짜를 윗줄에 둬요 */
+@media (max-width: 430px) { .ln-pay { grid-template-columns: minmax(0, 1fr) 44px; } .ln-pay input[type="date"] { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .ln-turns :is(th, td) { padding: 8px 5px; font-size: 0.8125rem; } .ln-turns small { display: block; margin: 0; } }
 
 /* ───────── 관리비 나누기(tools-fee.ts) — 칸은 .est · .lb 를 같이 써요 ───────── */
