@@ -11,8 +11,7 @@ import { PAGE_W, commas, dateLabel, koreanNumber, priceText, tooLong, INT_MAX, w
 import { isDate } from "./labor-lib.js";
 import {
   emptyLoan, giftGap, layoutLoan, layoutPaid, loanFilled, loanName, loanOf, mergeLoans, paidOf, paidRows, rateText, readLoans, spanText, timesText,
-  LOAN_LAW, LOAN_MEMO, LOAN_WAYS, MAX_LOANS, MAX_PAID, type Loan, type LoanBook, type LoanSum, type LoanWay, type Person,
-} from "./loan-lib.js";
+  LOAN_LAW, LOAN_MEMO, LOAN_WAYS, MAX_LOANS, MAX_PAID, type Loan, type LoanBook, type LoanSum, type LoanWay, type Person, needLabel } from "./loan-lib.js";
 import type { Mounted } from "./app.js";
 
 const today = (): string => kstDateLabel().replace(/\./g, "-");
@@ -246,7 +245,7 @@ export function mountLoan(root: HTMLElement): Mounted {
     const diff = paid.paid - paid.due;
     setNote(paidNote, !some || !ok ? "" : paid.rest < 0 ? `갚기로 한 돈보다 ${won(-paid.rest)}원 더 갚았어요.` : !paid.rest ? "모두 갚았어요." : [diff < 0 ? `오늘까지 ${won(-diff)}원을 덜 갚았어요.` : diff ? `정한 날보다 ${won(diff)}원을 먼저 갚았어요.` : "정한 대로 갚고 있어요.", paid.next ? `다음은 ${dateLabel(paid.next.date)} ${won(paid.next.amt)}원이에요.` : "", diff && sum.rate ? "늦거나 먼저 갚은 만큼의 이자는 다시 계산하지 않았어요." : ""].filter(Boolean).join(" "));
     viewRow.hidden = !some; if (!some && view === "paid") { view = "loan"; viewSeg.setValue(view); }
-    const need = !ok ? "적을 칸이 남았어요" : "";
+    const need = !ok ? needLabel(sum.bad[0]) : "";
     go.disabled = !!need; go.textContent = need || "PDF 만들기"; barV.textContent = need ? "—" : `${won(sum.total)}원`;
     schedule();
   }

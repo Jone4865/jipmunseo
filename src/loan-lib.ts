@@ -67,6 +67,17 @@ export const interestOf = (principal: number, rate: number, s: { months: number;
 export const spanText = (s: { months: number; days: number }): string => [s.months && `${s.months}달`, s.days && `${s.days}일`].filter(Boolean).join(" ") || "0일";
 
 export interface Turn { no: number; date: string; principal: number; interest: number; pay: number; left: number }
+/** 아래 '만들기' 단추에 쓸 짧은 말 — 화면 밖 칸을 찾지 않아도 무엇이 비었는지 보이게 */
+export function needLabel(bad: string): string {
+  if (bad.startsWith("빌린 금액을")) return "금액을 적어 주세요";
+  if (bad.startsWith("돈을 건넨 날")) return "건넨 날을 적어 주세요";
+  if (bad.startsWith("이율을 적어")) return "이율을 적어 주세요";
+  if (bad.includes("까지 적을 수 있어요") && !bad.includes("횟수")) return "이율을 확인해 주세요";
+  if (bad.includes("매달 낼 이자")) return "갚는 방법을 골라 주세요";
+  if (bad.endsWith("갚는 날을 적어 주세요.")) return "갚는 날을 적어 주세요";
+  if (bad.includes("뒤여야")) return "갚는 날을 확인해 주세요";
+  return "횟수를 확인해 주세요";
+}
 export interface LoanSum { bad: string[]; turns: Turn[]; principal: number; interest: number; total: number; rate: number; span: { months: number; days: number } | null }
 
 export function loanOf(l: Loan): LoanSum {
