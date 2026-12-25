@@ -340,14 +340,14 @@ export function mountHwp(root: HTMLElement): Mounted {
     if (!pending) return;
     dz.hidden = true; viewer.hidden = true; pwPanel.hidden = false;
     pwName.textContent = pending.name;
-    pwBad.hidden = !wrong;
+    pwBad.textContent = MSG.pwWrong; pwBad.hidden = !wrong;
     pwIn.value = "";
     pwBtn.disabled = false;
     pwIn.focus();
   }
   async function submitPassword(): Promise<void> {
     const pw = pwIn.value;
-    if (!pw) { pwIn.focus(); return; }
+    if (!pw) { pwBad.textContent = "암호를 넣어 주세요."; pwBad.hidden = false; pwIn.focus(); return; }
     pwIn.value = ""; // 입력 칸에 남기지 않아요
     pwBtn.disabled = true;
     await open(pw);

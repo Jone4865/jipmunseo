@@ -435,6 +435,8 @@ input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 32px; }
 .est-f input[type="date"] { appearance: none; -webkit-appearance: none; text-align: left; padding-inline: 10px; }
 .est-f input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 0; padding: 0; }
 @media (max-width: 400px) { .est-f input[type="date"] { padding-inline: 7px 5px; letter-spacing: -.03em; } }
+/* 320 폭: 두 칸 너비로는 날짜 끝 자리가 잘려서 날짜 칸은 한 줄을 다 써요 */
+@media (max-width: 360px) { .est-grid > .est-f:has(input[type="date"]) { grid-column: 1 / -1; } }
 .est-bad { display: block; color: var(--bad); font-size: 0.8125rem; }
 .est-bad:not(:empty) { margin-top: 4px; }
 .est-num { text-align: right; }

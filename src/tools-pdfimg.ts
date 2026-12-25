@@ -42,11 +42,11 @@ export function mountPdfToImg(root: HTMLElement): Mounted {
     h("p", { class: "hint" }, "암호는 PDF를 여는 데만 쓰고 저장하지 않아요."));
   function askPw(file: File, wrong: boolean): void {
     waiting = file; dz.hidden = true; pwPanel.hidden = false; pwName.textContent = file.name;
-    pwBad.hidden = !wrong; pwIn.value = ""; pwBtn.disabled = false; pwIn.focus();
+    pwBad.textContent = "암호가 맞지 않아요. 다시 넣어 주세요."; pwBad.hidden = !wrong; pwIn.value = ""; pwBtn.disabled = false; pwIn.focus();
   }
   function submitPw(): void {
     const pw = pwIn.value;
-    if (!pw || !waiting || pwBtn.disabled) { pwIn.focus(); return; }
+    if (!pw || !waiting || pwBtn.disabled) { if (!pw) { pwBad.textContent = "암호를 넣어 주세요."; pwBad.hidden = false; } pwIn.focus(); return; }
     pwBtn.disabled = true; pwBad.hidden = true;
     void open(waiting, pw);
   }
