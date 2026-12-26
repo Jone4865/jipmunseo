@@ -227,8 +227,16 @@ export function layoutEst(e: Est, measure: Measure): Op[][] {
     cell(to, M - 5, y, lw + 5, 32, { size: 15, bold: true, lines: 2, align: e.to.name ? "left" : "right" });
     line(M, y + 34, M + lw, y + 34, 1, HEAD);
     const info: [string, string][] = ([["견적일", dateLabel(e.date)], ["유효기간", e.valid], ["건명", e.subject], ["담당", [e.to.person, e.to.tel].filter(Boolean).join(" · ")]] as [string, string][]).filter(([, v]) => v);
-    info.forEach(([k, v], i) => { text(k, M, y + 48 + i * 17, 9, { color: SUB }); cell(v, M + 44, y + 40 + i * 17, lw - 44, 16, { size: 9.5 }); });
-    y += H + 12;
+    // 건명은 80자까지 적을 수 있어요. 한 줄로 두면 깨알 글씨로 줄고도 잘려서, 길면 네 줄까지 바꾸고 아래 칸을 밀어요
+    let iy = y + 40;
+    for (const [k, v] of info) {
+      const n = k === "건명" ? Math.min(4, wrapText(v, lw - 54, (p) => measure(p, 9.5, false)).length) : 1;
+      const h = 16 + (n - 1) * 9.5 * 1.25;
+      text(k, M, iy + 8, 9, { color: SUB });
+      cell(v, M + 44, iy, lw - 44, h, { size: 9.5, lines: n });
+      iy += h + 1;
+    }
+    y += Math.max(H, iy - y) + 12;
     text("아래와 같이 견적합니다.", M, y + 4, 9.5);
     y += 16;
   } else {
