@@ -370,7 +370,8 @@ export function mountLabor(root: HTMLElement): Mounted {
     if (busy) { gen++; busy = false; prog.hide(); }
     out.replaceChildren(); err.hide(); notes();
     const pay = doc.type === "pay";
-    let need = !Number(doc.wage) ? "시급을 적어 주세요" : "";
+    // 끝나는 날이 시작보다 앞선 계약서가 그대로 만들어졌어요("2027년 1월 2일부터 2026년 12월 31일까지")
+    let need = !Number(doc.wage) ? "시급을 적어 주세요" : doc.start && doc.end && doc.end < doc.start ? "끝나는 날을 확인해 주세요" : "";
     if (pay) {
       sum = payOf(doc);
       const pair = (k: string, how: string, v: string) => h("div", {}, h("dt", {}, k, how ? h("small", {}, how) : null), h("dd", {}, v));
