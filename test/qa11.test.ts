@@ -39,12 +39,6 @@ describe("첫 화면에서 바로 파일 고르기", () => {
   });
 });
 
-describe("첫 화면 매트(768 폭)", () => {
-  it("한 줄로 쌓일 때 가운데로 — 오른쪽이 비어 있지 않게(폭을 지정해야 aspect-ratio 가 0 으로 줄지 않아요)", () => {
-    expect(read("public/css/style.css")).toMatch(/\.hero-desk \{ width: 100%; max-width: 520px; margin-inline: auto; \}/);
-  });
-});
-
 describe("못 연 파일 — '여는 중…' 막대가 남지 않아요", () => {
   // reset() 이 loadGen 을 올려서 finally 의 prog.hide() 가 건너뛰어졌고, reset() 안의 err.hide() 가 방금 띄운 까닭까지 지웠어요
   // → 깨진 PDF·사진을 넣으면 끝나지 않는 진행 막대만 보이고 왜 안 되는지는 어디에도 없었어요

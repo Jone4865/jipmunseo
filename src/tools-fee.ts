@@ -1,7 +1,7 @@
 // 관리비 나누기 · 고지서(12-23): 고지서 총액을 세대별로 나누고, 게시용 표와 세대별 고지서를 PDF 로, 단톡방 글로 만들어요.
 //  - 계산 · 저장 모양 · 배치는 fee-lib.ts, 그리기 · PDF 는 sheet.ts.
 //  - 저장은 근무 기록(tools-wage.ts)과 같은 방식: 고칠 때마다 바로 localStorage 에, 고치기 전에 저장된 것을 다시 읽어요.
-import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, type Seg } from "./ui.js";
+import { h, stickyActions, previewButton, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, type Seg } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
@@ -286,7 +286,7 @@ export function mountFee(root: HTMLElement): Mounted {
     if (pages.length) void ensureFont(pages).then((loaded) => { if (loaded && !gone) schedule(); });
   }
   const barV = h("b"), go = h("button", { type: "button", class: "btn primary", onclick: run }, "PDF 만들기");
-  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "걷을 돈 ", barV), go));
+  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "걷을 돈 ", barV), previewButton(preview), go));
   const form = h("div", { class: "est-form" }, bPanel, monthPanel, unitPanel, itemPanel, payPanel, keepPanel, bar, err.el, prog.el, out);
   root.append(h("div", { class: "est lb fe" }, form, preview));
 

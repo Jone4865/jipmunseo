@@ -25,7 +25,7 @@ describe("두 번 톡톡 거르기(tap.ts)", () => {
     t = 1500; expect(g.active()).toBe(true);
   });
   it("줄이 옮겨지거나 빠질 때, 화면이 바뀔 때, 작업 칸이 닫힐 때 걸어요", () => {
-    expect(read("src/ui.ts")).toMatch(/const to = act\(\);[\s\S]{0,500}holdTaps\(undefined, container, at\);/);
+    expect(read("src/ui.ts")).toMatch(/const to = slideRows\(container, rowSel, act\);[\s\S]{0,500}holdTaps\(undefined, container, at\);/);
     expect(read("src/app.ts")).toMatch(/installTapGuard\(document\);/);
     expect(read("src/app.ts")).toMatch(/if \(!first\) holdTaps\(\);/);
     expect(read("src/tools-pdf.ts").match(/reset\(\); holdTaps\(\); focusIfLost\(dz\);/g)).toHaveLength(3);
@@ -68,15 +68,18 @@ describe("그 밖에", () => {
   it("배경 지우기: 못 지웠으면 '다시 지우기'가 아니라 '다시 해 보기'", () => {
     expect(read("src/tools-bg.ts")).toMatch(/go\.textContent = outBlob \? "다시 지우기" : "다시 해 보기";/);
   });
-  it("손가락 화면: 순서 안내는 화살표 단추만, 손잡이 숨김, 썸네일·세그먼트 단추 44px(기본 규칙보다 뒤에)", async () => {
+  it("손가락 화면: 순서는 점 손잡이(44px, 12-31 부터 끌려요)나 화살표 단추로, 썸네일·세그먼트 단추 44px(기본 규칙보다 뒤에)", async () => {
     const { moveHint } = await import("../src/tools-pdf");
     expect(moveHint("끌어서 놓거나 화살표 단추로", "화살표 단추로", true)).toBe("화살표 단추로");
     expect(moveHint("끌어서 놓거나 화살표 단추로", "화살표 단추로", false)).toBe("끌어서 놓거나 화살표 단추로");
     const css = read("public/css/style.css");
     const late = css.indexOf("@media (pointer: coarse) { .tbtns .icon-btn { height: 44px; } .seg button { min-height: 44px; } }");
-    expect(late).toBeGreaterThan(css.indexOf(".tbtns .icon-btn { width: 36px"));
+    expect(late).toBeGreaterThan(css.indexOf(".tbtns .icon-btn { width: 100%; height: 36px"));
     expect(late).toBeGreaterThan(css.indexOf(".seg button { min-height: 40px"));
-    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{ \.handle \{ display: none; \} \}/);
+    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{ \.handle \{ width: 44px; height: 44px;/);
+    expect(css).toMatch(/\.handle \{[^}]*touch-action: none; \}/);
+    expect(read("src/ui.ts")).toMatch(/pointerType !== "mouse" && !t\.closest\("\.handle"\)/); // 나머지 자리는 스크롤
+    expect(read("src/tools-pdf.ts") + read("src/tools-img.ts")).not.toMatch(/draggable: /);
   });
   it("손가락 화면에서 누른 뒤 hover 모양이 남지 않게 hover 는 마우스 화면에만", () => {
     const css = read("public/css/style.css");

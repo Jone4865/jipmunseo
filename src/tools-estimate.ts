@@ -2,7 +2,7 @@
 //  - 그리기: estimate-lib.ts layoutEst 의 그리기 목록 → 캔버스(sheet.ts). 미리보기와 PDF 가 같은 목록이에요.
 //  - PDF: HWP 보기와 같은 길(쪽 JPEG → PDF 워커 runPdf("pages")). 그림 PDF 라 받는 쪽 기기에 한글 글꼴이 없어도 깨지지 않아요.
 //  - 저장: 저장한 문서 · 쓰던 문서 · 공급자 정보를 localStorage 에 둬요(처리방침 '이 브라우저에 기억하는 것').
-import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say } from "./ui.js";
+import { h, stickyActions, previewButton, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
@@ -233,7 +233,7 @@ export function mountEstimate(root: HTMLElement): Mounted {
   const totalB = h("b");
   const saveBtn = h("button", { type: "button", class: "btn", onclick: () => { err.hide(); if (store()) toast("이 브라우저에 저장했어요"); } }, "저장");
   const go = h("button", { type: "button", class: "btn primary", onclick: run }, "PDF 만들기");
-  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "합계 ", totalB), saveBtn, go));
+  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "합계 ", totalB), previewButton(preview), saveBtn, go));
   const newBtn = h("button", { type: "button", class: "btn sm", onclick: () => { const had = hasContent(); if (leaveCurrent()) open(fresh(est.type), had ? "새 문서를 열었어요. 쓰던 것은 저장 목록에 있어요" : "새 문서를 열었어요"); } }, "새로 쓰기");
   docPanel.firstElementChild?.append(newBtn);
   const form = h("div", { class: "est-form" }, docsPanel, docPanel, toPanel, itemPanel, mePanel, memoPanel, bar, err.el, prog.el, out);

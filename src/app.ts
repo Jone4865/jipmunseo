@@ -10,7 +10,7 @@ import { mountPdfToImg } from "./tools-pdfimg.js";
 import { art } from "./art.js";
 import { TOOL_INFO, TOOL_GROUPS, TOOL_FIND, toolGridHtml, toolsIn, findTools, toolForHash } from "./tool-list.js";
 import { toolsForFiles, noToolMessage, sayArrows, nextToolsFor, pickNextSource } from "./lib.js";
-import { stampResult } from "./motion.js";
+import { stampResult, reducedMotion } from "./motion.js";
 import { PREF, readPref, writePref, pushRecent, parseRecent } from "./prefs.js";
 // 여기까지 왔으면 화면 코드를 다 받은 거예요 — index.html 의 '다시 불러오기' 안내를 치워요
 document.getElementById('bootLate')?.remove();
@@ -64,8 +64,46 @@ if (!grid.querySelector(".tool-item")) grid.innerHTML = toolGridHtml();
 // 첫 화면 아무 곳에나 파일을 떨어뜨리면 쓸 도구를 골라 주는데(offerTools), 그걸 알려 주는 곳이 없었어요 — 마우스 화면에만 적어요
 if (typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches) {
   const bt = document.querySelector(".bench-title");
-  if (bt) bt.textContent = "작업대 · 쓸 도구를 고르거나, 파일을 이 화면에 끌어다 놓으세요";
+  if (bt) bt.textContent = "쓸 도구를 고르거나, 파일을 이 화면에 끌어다 놓으세요";
 }
+
+/* 묶음 키(12-31) — 16개를 한 줄로 늘어놓으면 휴대폰에서 네 화면을 내려야 해서, 누른 묶음만 화면에 띄워요.
+   도구 칸은 모두 HTML 에 있고 #tools 의 data-g 로 하나만 보여요 */
+const bench = $id("tools");
+const groupIds = TOOL_GROUPS.map((g) => g.id as string);
+function showGroup(id: string, move = true): void {
+  const was = groupIds.indexOf(bench.dataset.g || ""), now = groupIds.indexOf(id);
+  if (now < 0) return;
+  bench.dataset.g = id;
+  bench.querySelectorAll<HTMLAnchorElement>(".group-links a").forEach((a) => { if (a.hash === `#${id}`) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  if (!move || was === now || reducedMotion()) return;
+  $id(id).animate([{ opacity: 0, transform: `translateX(${now > was ? 28 : -28}px)` }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" });
+}
+/** 손가락으로 옆으로 밀어 다음 묶음으로 — 화면이 손끝을 따라오고, 조금만 밀면 제자리로 돌아가요 */
+function mountSwipe(): void {
+  let id = -1, x0 = 0, y0 = 0, dx = 0, on = false, el: HTMLElement | null = null;
+  grid.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" || !e.isPrimary) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; el = $id(bench.dataset.g || groupIds[0]); });
+  grid.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== id || !el) return;
+    dx = e.clientX - x0;
+    if (!on) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0) * 1.5) return; on = true; grid.setPointerCapture(id); }
+    const at = groupIds.indexOf(el.id), edge = (dx > 0 && !at) || (dx < 0 && at === groupIds.length - 1);
+    el.style.transform = `translateX(${edge ? dx / 5 : dx}px)`;
+  });
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== id || !el) return;
+    const g = el, next = groupIds[groupIds.indexOf(g.id) + (dx < 0 ? 1 : -1)];
+    id = -1; el = null; g.style.transform = "";
+    if (!on) return;
+    const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); };
+    grid.addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => grid.removeEventListener("click", eat, true), 0);
+    if (e.type === "pointerup" && Math.abs(dx) > 56 && next) showGroup(next);
+    else if (!reducedMotion()) g.animate([{ transform: `translateX(${dx / 2}px)` }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+  };
+  grid.addEventListener("pointerup", end); grid.addEventListener("pointercancel", end);
+}
+mountSwipe();
+showGroup(bench.dataset.g || groupIds[0], false);
 
 /**
  * 첫 화면 '도구 찾기'(2026-12-23) — 이름을 몰라도 하려는 일(주휴수당·누끼·용량)로 찾아요. 적은 말은 어디에도 남기지 않아요.
@@ -227,7 +265,10 @@ document.addEventListener("click", (e) => {
   if (a.hash === location.hash) { e.preventDefault(); route(); } // 같은 묶음을 다시 누르면 hashchange 가 오지 않아요
 });
 function goGroup(id: string): void {
-  $id(id).scrollIntoView();
+  showGroup(id);
+  // 키를 누른 자리가 그대로 있게, 작업판이 화면에 다 들어와 있지 않을 때만 옮겨요
+  const top = bench.getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight * 0.6) bench.scrollIntoView();
   $id(`${id}-t`).focus({ preventScroll: true });
 }
 
@@ -260,6 +301,7 @@ function route(first = false) {
     // '모든 도구'·뒤로 가기로 돌아오면 초점이 사라진 도구 화면과 함께 문서 맨 앞으로 빠져, 키보드·화면 읽기로는 어디인지 몰랐어요(QA 6바퀴)
     // → 방금 쓴 도구 칸으로 초점과 화면을 돌려요. 위쪽 '집문서' 글자처럼 초점이 남아 있는 곳에서 왔으면 맨 위로
     const from = shownTool; shownTool = null;
+    if (from && !group) showGroup(TOOL_FIND[from].group, false);
     const card = from && !toTop && !group ? grid.querySelector<HTMLElement>(`a[href="#${from}"]`) : null;
     toTop = false;
     focusIfLost(card);
@@ -368,7 +410,15 @@ document.addEventListener("paste", (e) => {
 
 // 도구 밖에 파일을 떨어뜨려도 브라우저가 파일을 열어버리지 않게
 window.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
+// 파일을 끌고 들어오면 놓을 곳이 켜져요. 창 밖으로 나가면 dragover 가 끊기니 잠깐 뒤에 꺼요
+let overT = 0;
+window.addEventListener("dragover", (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+  document.body.classList.add("file-over"); clearTimeout(overT);
+  overT = window.setTimeout(() => document.body.classList.remove("file-over"), 200);
+});
 window.addEventListener("drop", (e) => {
+  clearTimeout(overT); document.body.classList.remove("file-over");
   if (!e.defaultPrevented && [...(e.dataTransfer?.types || [])].includes("Files")) {
     e.preventDefault();
     if (active) toast(view.querySelector(".drop") ? "점선 상자 안에 놓아 주세요" : "이 도구는 파일을 넣지 않아요. 칸에 적어 주세요");

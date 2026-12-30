@@ -1,5 +1,5 @@
 // 이미지 도구: 이미지→PDF / 압축·변환·크기 / 사진 정보(EXIF) 지우기
-import { type SegOption, h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, canEncode, thumbURL, makeZip, download, toast, once, focusIfLost, makeJob, stopByHand } from "./ui.js";
+import { type SegOption, h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, resultItem, sortable, slideRows, seg, filterFiles, LIMITS, runPdf, decodeImage, drawToCanvas, canvasToBlob, canEncode, thumbURL, makeZip, download, toast, once, focusIfLost, makeJob, stopByHand } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { PREF, readPref, writePref, pickPref, intPref, sizePref } from "./prefs.js";
 import { formatSize, outName, moveItem, sortByName, isSortedByName, savedPercent, fitWithin, extFor, kindOf, mmToPt, uniqueNames, formatCoord, fitToSize, imgFitSteps, kbPref, kbInput, overButLooksUnder } from "./lib.js";
@@ -48,11 +48,11 @@ function imageList({ orderable }: { orderable: boolean }) {
     /** 파일 이름 순서로(QA 5바퀴). 이미 그 순서면 false */
     sortByName(): boolean {
       if (isSortedByName(items, (x) => x.file.name)) return false;
-      items = sortByName(items, (x) => x.file.name); api.onEdit(); api.render();
+      slideRows(el, ".fitem", () => { items = sortByName(items, (x) => x.file.name); api.onEdit(); api.render(); });
       return true;
     },
     render(): void {
-      el.replaceChildren(...items.map((it, i) => h("li", { class: "fitem", draggable: orderable ? "true" : null, dataset: { k: "i" + it.id } },
+      el.replaceChildren(...items.map((it, i) => h("li", { class: "fitem", dataset: { k: "i" + it.id } },
         orderable ? h("span", { class: "handle", html: ICONS.grip, title: "끌어서 순서 바꾸기" }) : null,
         orderable ? h("span", { class: "fnum" }, i + 1) : null,
         it.thumb ? h("img", { class: "fthumb", src: it.thumb, alt: "" }) : h("span", { class: "fthumb" }),

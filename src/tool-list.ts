@@ -105,6 +105,6 @@ export function arrowedHtml(text: string, deco = false): string {
 /** 작업대의 도구 칸 + 맨 끝 메모 (app.ts 가 예전에 DOM 으로 만들던 것과 같은 모양) */
 export function toolGridHtml(): string {
   const card = (t: ToolInfo) => `<a class="tool-item" href="#${t.id}">${art(t.id)}<h4>${arrowedHtml(t.title)}</h4><p>${esc(t.desc)}</p></a>`;
-  return TOOL_GROUPS.map((g) => `<section class="tool-group" id="${g.id}" aria-labelledby="${g.id}-t"><h3 id="${g.id}-t" tabindex="-1">${esc(g.title)}</h3><div class="tool-cards">${toolsIn(g.id).map(card).join("")}</div></section>`).join("")
+  return TOOL_GROUPS.map((g) => `<section class="tool-group" id="${g.id}" aria-labelledby="${g.id}-t"><h3 id="${g.id}-t" tabindex="-1">${esc(g.title)}</h3><span class="tool-count" aria-hidden="true">${toolsIn(g.id).length}</span><div class="tool-cards">${toolsIn(g.id).map(card).join("")}</div></section>`).join("")
     + `<p class="bench-memo">필요한 도구가 없나요? <a href="mailto:cowhddnjsdl0@gmail.com">메일로 알려 주세요${arrowedHtml(" → ", true)}</a></p>`;
 }

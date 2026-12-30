@@ -1,7 +1,7 @@
 // 알바 근무 기록 · 월급 계산(12-23): 일한 날을 달력에 적으면 그달 급여를 계산하고, 받은 금액과 견주고, 기록을 PDF 로 만들어요.
 //  - 계산 · 저장 모양은 wage-lib.ts(수당 · 공제는 임금명세서와 같은 labor-lib.ts), 그리기 · PDF 는 sheet.ts.
 //  - 저장: 칸을 고칠 때마다 바로 localStorage 에. 고치기 전에 저장된 것을 다시 읽어서, 탭을 둘 열어도 다른 탭에서 적은 날이 사라지지 않아요.
-import { h, stickyActions, icon, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, revealIfBelow } from "./ui.js";
+import { h, stickyActions, previewButton, icon, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, revealIfBelow } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
@@ -178,7 +178,7 @@ export function mountWage(root: HTMLElement): Mounted {
           ? [close, h("button", { type: "button", class: "btn ghost sm", onclick: () => { edit((j) => { delete j.days[iso]; }); open = ""; renderCal(); cells.get(iso)?.focus({ preventScroll: true }); toast(`${shortDate(iso)} 기록을 지웠어요`); } }, "지우기")]
           : [h("button", { type: "button", class: "btn primary sm", onclick: () => {
               if (fresh.k !== "absent" && !spanOf(fresh).work) { toast("시작과 끝 시간을 확인해 주세요"); return; }
-              edit((j) => { j.days[iso] = { ...fresh }; ownTerms(j, ym); }); open = ""; renderCal(); cells.get(iso)?.focus({ preventScroll: true }); say(`${spoken(iso, fresh)} 적었어요`);
+              edit((j) => { j.days[iso] = { ...fresh }; ownTerms(j, ym); }); open = ""; renderCal(); cells.get(iso)?.focus({ preventScroll: true }); say(`${spoken(iso, fresh)} 적었어요`); cells.get(iso)?.classList.add("just");
             } }, "적기"), close])));
     };
     fill();
@@ -276,7 +276,7 @@ export function mountWage(root: HTMLElement): Mounted {
     void ensureFont(pages).then((loaded) => { if (loaded && !gone) schedule(); });
   }
   const barK = h("span"), barV = h("b"), go = h("button", { type: "button", class: "btn primary", onclick: run }, "PDF 만들기");
-  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, barK, barV), go));
+  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, barK, barV), previewButton(preview), go));
   root.append(h("div", { class: "est lb wg" }, h("div", { class: "est-form" }, jobPanel, termPanel, calPanel, sumPanel, keepPanel, bar, err.el, prog.el, out), preview));
 
   function renderAll(): void { renderCal(); renderBulk(); changed(); }

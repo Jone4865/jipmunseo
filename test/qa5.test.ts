@@ -20,7 +20,7 @@ describe("이름순(합치기·이미지 → PDF)", () => {
     expect(isSortedByName([], (x: string) => x)).toBe(true);
   });
   it("두 도구 모두 목록 머리에 '이름순'이 있고, 줄이 옮겨지면 그 목록 안의 누름만 걸러요", () => {
-    expect(read("src/tools-pdf.ts")).toMatch(/files = sortByName\(files, \(f\) => f\.file\.name\); relist\(\); holdTaps\(undefined, listEl\);/);
+    expect(read("src/tools-pdf.ts")).toMatch(/files = sortByName\(files, \(f\) => f\.file\.name\); relist\(\); \}\); holdTaps\(undefined, listEl\);/);
     expect(read("src/tools-img.ts")).toMatch(/if \(!list\.sortByName\(\)\) \{ toast\("이미 이름 순서예요"\); return; \}\s*holdTaps\(undefined, list\.el\);/);
   });
 });

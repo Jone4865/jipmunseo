@@ -1,5 +1,5 @@
 // PDF 도구: 합치기 / 나누기·페이지 빼기 / 회전·순서
-import { h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, PdfToolError, resultItem, sortable, seg, filterFiles, LIMITS, runPdf, openPdfjs, thumbRenderer, makeZip, toast, renderPdfPage, canvasToBlob, focusIfLost, touchFirst, makeJob, stopByHand } from "./ui.js";
+import { h, stickyActions, ICONS, icon, arrowed, iconBtn, rowAction, describeRows, dropzone, progress, alertBox, errMsg, PdfToolError, resultItem, sortable, slideRows, seg, filterFiles, LIMITS, runPdf, openPdfjs, thumbRenderer, makeZip, toast, renderPdfPage, canvasToBlob, focusIfLost, touchFirst, makeJob, stopByHand } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { PREF, readPref, writePref, pickPref } from "./prefs.js";
 import { PDF_LOCKED, formatSize, outName, moveItem, sortByName, isSortedByName, parseRanges, rangesToSet, formatRanges, uniqueNames, baseName, safeName, normRotation, savedPercent, COMPRESS_PRESETS, FIT_STEPS, FIT_TARGETS_MB, fitToSize, mbToBytes, parseTargetMb, targetMbInput, overButLooksUnder, mergeGoLabel, mergeBadNote, mergeRetryLabel, type CompressMode, type CompressLevel, type CompressPreset } from "./lib.js";
@@ -16,8 +16,7 @@ const pdfBlob = (bytes: Bytes) => new Blob([bytes], { type: "application/pdf" })
 const SPLIT_MAX = (): number => (touchFirst() ? 400 : 2048) * 1024 * 1024;
 const sumPages = (list: { pages: number | null }[]) => list.reduce((a, f) => a + (f.pages || 0), 0);
 /**
- * 순서 바꾸기 안내: 손가락 화면에서는 끌어서 옮기기가 기기마다 안 되거나 달라서(QA 3바퀴 제안) 되는 방법(화살표 단추)만 적어요.
- * 예전에는 '끌어서 놓거나'라고 적혀 있어 처음 쓰는 사람이 손잡이를 끌다 막혔어요
+ * 순서 바꾸기 안내: 마우스는 줄 어디나 끌고, 손가락은 점 손잡이를 잡고 끌어요(12-31 부터 휴대폰에서도 돼요 — ui.ts sortable)
  */
 export const moveHint = (mouse: string, touch: string, isTouch = touchFirst()): string => (isTouch ? touch : mouse);
 
@@ -41,11 +40,11 @@ export function mountMerge(root: HTMLElement): Mounted {
   // 휴대폰 파일 고르기는 누른 차례대로 넘겨 줘서 '스캔 1~40'이 섞여 들어와요 — 화살표로 맞추려면 수십 번 눌러야 했어요(QA 5바퀴)
   const sortBtn = h("button", { type: "button", class: "btn ghost sm", title: "파일 이름 순서로 놓아요", onclick: () => {
     if (isSortedByName(files, (f) => f.file.name)) { toast("이미 이름 순서예요"); return; }
-    files = sortByName(files, (f) => f.file.name); relist(); holdTaps(undefined, listEl);
+    slideRows(listEl, ".fitem", () => { files = sortByName(files, (f) => f.file.name); relist(); }); holdTaps(undefined, listEl);
   } }, "이름순");
   const panel = h("div", { class: "panel", hidden: true },
     h("div", { class: "panel-head" }, h("h2", {}, "합칠 순서"), h("div", { class: "row" }, summary, sortBtn, clearBtn)),
-    h("p", { class: "hint", style: "margin:-6px 0 10px" }, moveHint("끌어서 놓거나 화살표 단추로", "화살표 단추로") + " 순서를 바꿀 수 있어요. 책갈피(목차)와 입력 칸은 합친 파일로 따라오지 않아요."),
+    h("p", { class: "hint", style: "margin:-6px 0 10px" }, moveHint("끌어서 놓거나 화살표 단추로", "왼쪽 점을 잡고 끌거나 화살표 단추로") + " 순서를 바꿀 수 있어요. 책갈피(목차)와 입력 칸은 합친 파일로 따라오지 않아요."),
     listEl, badNote);
   const out = h("div");
   const dz = dropzone({ accept: "application/pdf,.pdf", title: "PDF 파일을 여기에 끌어다 놓으세요", sub: "또는 눌러서 고르기 · 여러 개 한꺼번에 가능", onFiles: add });
@@ -97,7 +96,7 @@ export function mountMerge(root: HTMLElement): Mounted {
   function render() {
     panel.hidden = !files.length;
     dz.setCompact(files.length > 0, "PDF 더 넣기", files.length);
-    listEl.replaceChildren(...files.map((f, i) => h("li", { class: "fitem", draggable: "true", dataset: { k: "m" + f.id } },
+    listEl.replaceChildren(...files.map((f, i) => h("li", { class: "fitem", dataset: { k: "m" + f.id } },
       h("span", { class: "handle", html: ICONS.grip, title: "끌어서 순서 바꾸기" }),
       h("span", { class: "fnum" }, i + 1),
       h("div", { class: "fmeta" },
@@ -349,16 +348,16 @@ export function mountOrganize(root: HTMLElement): Mounted {
     h("div", { class: "panel" },
       h("div", { class: "panel-head" }, fileLine, h("button", { type: "button", class: "btn ghost sm", onclick: () => { reset(); holdTaps(); focusIfLost(dz); } }, "다른 PDF")),
       h("div", { class: "row" },
-        h("button", { type: "button", class: "btn sm", onclick: () => { items.forEach((it) => (it.rot = normRotation(it.rot - 90))); edit(); } }, icon("rotL"), "모두 왼쪽으로"),
-        h("button", { type: "button", class: "btn sm", onclick: () => { items.forEach((it) => (it.rot = normRotation(it.rot + 90))); edit(); } }, icon("rotR"), "모두 오른쪽으로"),
-        h("button", { type: "button", class: "btn sm ghost", onclick: () => { items = [...Array(C().pages).keys()].map((idx) => ({ idx, rot: 0 })); edit(); toast("처음 상태로 되돌렸어요"); } }, "처음 상태로"))),
+        h("button", { type: "button", class: "btn sm", onclick: () => { slideRows(grid, ".thumb", () => { items.forEach((it) => (it.rot = normRotation(it.rot - 90))); edit(); }); } }, icon("rotL"), "모두 왼쪽으로"),
+        h("button", { type: "button", class: "btn sm", onclick: () => { slideRows(grid, ".thumb", () => { items.forEach((it) => (it.rot = normRotation(it.rot + 90))); edit(); }); } }, icon("rotR"), "모두 오른쪽으로"),
+        h("button", { type: "button", class: "btn sm ghost", onclick: () => { slideRows(grid, ".thumb", () => { items = [...Array(C().pages).keys()].map((idx) => ({ idx, rot: 0 })); edit(); }); toast("처음 상태로 되돌렸어요"); } }, "처음 상태로"))),
     h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", {}, "페이지"), info),
-      h("p", { class: "hint", style: "margin:-6px 0 10px" }, moveHint("썸네일을 끌어서 순서를 바꾸거나, 아래 단추로", "아래 단추로") + " 돌리기 · 옮기기 · 지우기를 할 수 있어요."), grid),
+      h("p", { class: "hint", style: "margin:-6px 0 10px" }, moveHint("썸네일을 끌어서 순서를 바꾸거나, 아래 단추로", "번호 옆 점을 잡고 끌어서 순서를 바꾸거나, 아래 단추로") + " 돌리기 · 옮기기 · 지우기를 할 수 있어요."), grid),
     stickyActions(go));
   root.append(dz, err.el, work, prog.el, out);
   /** 돌리고 옮기고 지우면 지난번에 저장한 결과는 지금 모습과 달라서 걷어요 */
   const edit = () => { job.stop(); out.replaceChildren(); render(); };
-  sortable(grid, ".thumb", (a, b) => { items = moveItem(items, a, b); edit(); }, { horizontal: true });
+  sortable(grid, ".thumb", (a, b) => { items = moveItem(items, a, b); edit(); });
 
   let loadGen = 0; // 여는 중에 다른 PDF 를 고르면 늦게 끝난 옛 열기는 버려요
   function reset() {
@@ -398,10 +397,10 @@ export function mountOrganize(root: HTMLElement): Mounted {
       box.style.setProperty("--rot", it.rot + "deg");
       const inner = box.firstElementChild;
       if (inner && inner.tagName !== "DIV") (inner as HTMLElement).style.transform = `rotate(${it.rot}deg) scale(${it.rot % 180 ? 0.75 : 1})`;
-      return h("div", { class: "thumb", draggable: "true", dataset: { i } },
+      return h("div", { class: "thumb", dataset: { i, k: "p" + it.idx } },
         it.rot ? h("span", { class: "rot-badge" }, `${it.rot}°`) : null,
         box,
-        h("div", { class: "tlabel" }, h("b", {}, `${i + 1}`), h("span", { class: "sr" }, "번째 쪽"), it.idx !== i ? h("span", {}, `원래 ${it.idx + 1}쪽`) : null),
+        h("div", { class: "tlabel" }, h("b", {}, `${i + 1}`), h("span", { class: "sr" }, "번째 쪽"), it.idx !== i ? h("span", {}, `원래 ${it.idx + 1}쪽`) : null, h("span", { class: "handle", html: ICONS.grip, title: "끌어서 순서 바꾸기" })),
         h("div", { class: "tbtns" },
           iconBtn("rotL", "왼쪽으로 돌리기", rowAction(grid, ".thumb", () => { it.rot = normRotation(it.rot - 90); edit(); return i; })),
           iconBtn("rotR", "오른쪽으로 돌리기", rowAction(grid, ".thumb", () => { it.rot = normRotation(it.rot + 90); edit(); return i; })),

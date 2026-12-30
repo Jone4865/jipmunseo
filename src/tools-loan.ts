@@ -1,7 +1,7 @@
 // 차용증 · 상환표(12-23): 빌린 돈과 이자, 갚는 방법을 적으면 회차마다 갚을 돈을 계산해 차용증과 상환표를 PDF 로 만들고, 갚은 날을 적어 둬요.
 //  - 계산 · 저장 모양 · 배치 · 법정 값은 loan-lib.ts, 그리기 · PDF 는 sheet.ts.
 //  - 저장은 관리비 나누기(tools-fee.ts)와 같은 방식: 고칠 때마다 바로 localStorage 에, 고치기 전에 저장된 것을 다시 읽어요.
-import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, type Seg } from "./ui.js";
+import { h, stickyActions, previewButton, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say, download, type Seg } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
@@ -197,7 +197,7 @@ export function mountLoan(root: HTMLElement): Mounted {
     if (pages.length) void ensureFont(pages).then((loaded) => { if (loaded && !gone) schedule(); });
   }
   const barV = h("b"), go = h("button", { type: "button", class: "btn primary", onclick: run }, "PDF 만들기");
-  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "갚을 돈 모두 ", barV), go));
+  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, "갚을 돈 모두 ", barV), previewButton(preview), go));
   const form = h("div", { class: "est-form" }, pickPanel, moneyPanel, wayPanel, whoPanel, morePanel, paidPanel, keepPanel, bar, err.el, prog.el, out);
   root.append(h("div", { class: "est lb ln" }, form, preview));
 

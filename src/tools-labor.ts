@@ -2,7 +2,7 @@
 //  - 계산 · 배치는 labor-lib.ts, 법정 값(최저임금 · 보험료율)은 labor-rates.ts, 그리기 · PDF 는 sheet.ts.
 //  - 명세서의 날짜는 '요일별로 정한 시간'에서 저절로 채워지고, 다르게 일한 날만 고쳐요(고친 날만 저장해요 — 31일치 칸을 펼치지 않게).
 //  - 저장: 저장한 문서 · 쓰던 문서 · 사업장 정보를 localStorage 에 둬요(처리방침 '이 브라우저에 기억하는 것').
-import { h, stickyActions, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say } from "./ui.js";
+import { h, stickyActions, previewButton, icon, iconBtn, progress, alertBox, errMsg, resultItem, seg, focusIfLost, once, toast, say } from "./ui.js";
 import { holdTaps } from "./tap.js";
 import { kstDateLabel, safeName } from "./lib.js";
 import { measure, paint, ensureFont, sheetPdf } from "./sheet.js";
@@ -332,7 +332,7 @@ export function mountLabor(root: HTMLElement): Mounted {
   const barK = h("span"), barV = h("b");
   const saveBtn = h("button", { type: "button", class: "btn", onclick: () => { err.hide(); if (store()) toast("이 브라우저에 저장했어요"); } }, "저장");
   const go = h("button", { type: "button", class: "btn primary", onclick: run }, "PDF 만들기");
-  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, barK, barV), saveBtn, go));
+  const bar = stickyActions(h("div", { class: "est-bar" }, h("span", { class: "est-bar-sum" }, barK, barV), previewButton(preview), saveBtn, go));
   docPanel.firstElementChild?.append(h("button", { type: "button", class: "btn sm", onclick: () => { const had = laborFilled(doc); if (leaveCurrent()) open(fresh(doc.type), had ? "새 문서를 열었어요. 쓰던 것은 저장 목록에 있어요" : "새 문서를 열었어요"); } }, "새로 쓰기"));
   const form = h("div", { class: "est-form" }, docsPanel, docPanel, whoPanel, workPanel, termPanel, monthPanel, payPanel, cutPanel, mePanel, memoPanel, bar, err.el, prog.el, out);
   root.append(h("div", { class: "est lb" }, form, preview));

@@ -83,9 +83,9 @@ describe("응답 머리말", () => {
 });
 
 describe("서비스 QA 2차(2026-12-22)", () => {
-  it("첫 화면 제목 순서: h1 → 작업대(h2) → 도구 이름(h3)", () => {
+  it("첫 화면 제목 순서: h1 → 도구 목록(h2) → 도구 이름(h3)", () => {
     const html = read("index.html");
-    expect(html).toMatch(/<h2 class="bench-title">작업대 · 쓸 도구를 고르세요<\/h2>/);
+    expect(html).toMatch(/<h2 class="bench-title">쓸 도구를 고르세요<\/h2>/);
     expect(html).not.toMatch(/<p class="bench-title">/);
     // 모양은 클래스가 다 정해요(12-23: 도구 묶음 제목보다 크게)
     expect(read("public/css/style.css")).toMatch(/\.bench-title \{ margin: 0 0 24px; font-size: clamp\(1\.375rem, 2\.4vw, 1\.75rem\); font-weight: 800;/);
@@ -102,7 +102,7 @@ describe("서비스 QA 2차(2026-12-22)", () => {
 describe("파일 넣는 곳을 키보드로", () => {
   it("포커스 고리가 점선과 다르게 보여요(.drop 보다 뒤에 있어야 이겨요)", () => {
     const css = read("public/css/style.css");
-    expect(css.indexOf(".drop:focus-visible { outline: 4px solid #fff;")).toBeGreaterThan(css.indexOf(".drop { position: relative;"));
+    expect(css.indexOf(".drop:focus-visible { outline: 4px solid var(--acc);")).toBeGreaterThan(css.indexOf(".drop { position: relative;"));
   });
   it("파일이 늘면 개수를 읽어 주고, 이름도 보이는 글과 같아요", () => {
     expect(read("src/ui.ts")).toMatch(/el\.setAttribute\("aria-label", name\);\s*if \(count > had\) say\(/);

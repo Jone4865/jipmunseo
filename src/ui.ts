@@ -74,7 +74,7 @@ export function rowAction(container: HTMLElement, rowSel: string, act: () => num
     const label = btn?.getAttribute("aria-label") ?? "";
     const before = [...container.querySelectorAll(rowSel)];
     const from = btn ? before.findIndex((r) => r.contains(btn)) : -1;
-    const to = act();
+    const to = slideRows(container, rowSel, act);
     // 줄이 옮겨지거나 빠지면 같은 자리로 다른 줄이 와요 — 두 번 톡톡의 두 번째 누름이 다음 파일까지 빼거나 되돌려 놓지 않게.
     // 돌리기처럼 줄이 제자리에 남으면 거르지 않아요 — 예전에는 '오른쪽으로 돌리기'를 빠르게 두 번 눌러도 90°만 돌았어요(버그 5차)
     // 거르는 건 그 목록 안의 누름만 — 목록 밖 '합치기'·'이름순'·바닥에 붙은 단추는 바로 받아요(QA 5바퀴)
@@ -177,6 +177,41 @@ export function stickyActions(...kids: Kid[]): HTMLDivElement {
   }
   watchCover();
   return el;
+}
+
+/**
+ * 좁은 화면에서는 미리보기가 긴 칸들 맨 아래에 있어서, 적은 게 서류에 어떻게 들어갔는지 보려면 끝까지 내렸다가 돌아와야 했어요(12-31).
+ * 아래 줄의 단추로 그 미리보기를 화면 위에 펼쳐요. 손잡이를 아래로 끌거나 바깥 · 닫기 · Esc 로 닫아요. 넓은 화면은 옆에 늘 보여서 단추가 숨어요(CSS)
+ */
+export function previewButton(side: HTMLElement): HTMLButtonElement {
+  const btn = h("button", { type: "button", class: "btn est-peek", "aria-label": "미리보기 열기", "aria-expanded": "false", onclick: () => (side.classList.contains("open") ? close() : open()) }, icon("page")) as HTMLButtonElement;
+  const shade = h("div", { class: "est-shade", hidden: true, onclick: () => close() });
+  const grip = h("div", { class: "est-grip" }, h("span", { "aria-hidden": "true" }), iconBtn("x", "미리보기 닫기", () => close()));
+  side.prepend(grip);
+  /** 펼친 동안 뒤의 칸들은 자판 · 화면 읽기가 닿지 않게 */
+  const rest = (off: boolean) => [...(side.parentElement?.children ?? [])].forEach((x) => { if (x !== side && x !== shade) (x as HTMLElement).inert = off; });
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+  const wide = typeof matchMedia === "function" ? matchMedia("(min-width: 1000px)") : null;
+  function open(): void {
+    side.before(shade); rest(true);
+    side.classList.add("open"); shade.hidden = false; side.scrollTop = 0; btn.setAttribute("aria-expanded", "true");
+    document.documentElement.classList.add("peeking"); document.addEventListener("keydown", key); wide?.addEventListener("change", close);
+    grip.querySelector("button")?.focus({ preventScroll: true });
+  }
+  function close(): void {
+    if (!side.classList.contains("open")) return;
+    side.classList.remove("open"); side.style.transform = ""; shade.hidden = true; btn.setAttribute("aria-expanded", "false");
+    document.documentElement.classList.remove("peeking"); document.removeEventListener("keydown", key); wide?.removeEventListener("change", close);
+    rest(false); btn.focus({ preventScroll: true });
+  }
+  let y0 = -1;
+  grip.addEventListener("pointerdown", (e) => { if ((e.target as Element).closest("button")) return; y0 = e.clientY; grip.setPointerCapture(e.pointerId); side.classList.add("held"); });
+  grip.addEventListener("pointermove", (e) => { if (y0 >= 0) side.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+  const up = (e: PointerEvent) => { if (y0 < 0) return; const far = e.type === "pointerup" && e.clientY - y0 > 90; y0 = -1; side.classList.remove("held"); if (far) close(); else side.style.transform = ""; };
+  grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+  // 도구를 나가면 화면 잠금도 풀어요
+  addEventListener("hashchange", () => close(), { once: true });
+  return btn;
 }
 
 /** 키보드 초점이 아래에 붙은 단추 줄 밑에 숨었는지 — 숨은 만큼(+여유) 올려야 하는 픽셀, 아니면 0 */
@@ -381,45 +416,126 @@ export function resultItem({ name, blob, extra, thumb }: { name: string; blob: B
 }
 
 
-/* ───── 드래그로 순서 바꾸기 (데스크톱). 휴대폰은 버튼으로 ───── */
-export function sortable(container: HTMLElement, itemSelector: string, onMove: (from: number, to: number) => void, { horizontal = false } = {}): void {
-  let from = -1;
-  const items = () => [...container.querySelectorAll<HTMLElement>(itemSelector)];
-  const clear = () => items().forEach((x) => x.classList.remove("drop-before", "drop-after", "dragging"));
-  container.addEventListener("dragstart", (e) => {
-    const it = (e.target as Element).closest<HTMLElement>(itemSelector);
-    if (!it) return;
-    from = items().indexOf(it);
-    it.classList.add("dragging");
-    const dt = e.dataTransfer as DataTransfer;
-    dt.effectAllowed = "move";
-    dt.setData("text/x-jipmunseo", String(from));
+/* ───── 끌어서 순서 바꾸기 ───── */
+const calm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** 목록 줄은 위에서 차례로 쌓고, 썸네일 칸은 원래 자리를 써요. 옮긴 뒤 순서(order)대로 줄마다 갈 자리 */
+export interface Slot { x: number; y: number; w: number; h: number }
+export function slotsAfter(slots: Slot[], order: number[]): Slot[] {
+  const list = slots.every((s) => Math.abs(s.x - slots[0].x) < 2);
+  if (!list) return order.map((_, at) => slots[at]);
+  const gap = slots.length > 1 ? slots[1].y - slots[0].y - slots[0].h : 0;
+  let y = slots[0].y;
+  return order.map((i) => { const s = { ...slots[i], y }; y += s.h + gap; return s; });
+}
+/** 끌고 있는 것의 가운데에서 가장 가까운 자리 */
+export function nearestSlot(slots: Slot[], cx: number, cy: number): number {
+  let best = 0, min = Infinity;
+  slots.forEach((s, i) => { const d = Math.hypot(s.x + s.w / 2 - cx, s.y + s.h / 2 - cy); if (d < min) { min = d; best = i; } });
+  return best;
+}
+/**
+ * 끌어서 순서 바꾸기(2026-12-31): 끄는 줄이 손끝을 따라오고 나머지는 비켜요. 예전 것(HTML5 끌기)은 파란 줄만 나오고 휴대폰에서는 되지 않았어요.
+ * 마우스는 줄 어디나(단추 빼고), 손가락은 손잡이(.handle)에서만 시작해요 — 나머지 자리는 화면 스크롤 그대로.
+ */
+export function sortable(container: HTMLElement, itemSelector: string, onMove: (from: number, to: number) => void): void {
+  interface Drag { id: number; el: HTMLElement; items: HTMLElement[]; from: number; to: number; slots: Slot[]; sx: number; sy: number; x: number; y: number; up: boolean; frame: number; bye: AbortController }
+  let d: Drag | null = null;
+  const watch = new MutationObserver(() => stop()); // 쪽수를 다 세어 목록이 새로 그려지면 들고 있던 줄이 없어져요
+  const off = { get x() { return window.scrollX; }, get y() { return window.scrollY; } };
+  function stop(): void {
+    if (!d) return;
+    const g = d; d = null;
+    g.bye.abort(); cancelAnimationFrame(g.frame); watch.disconnect();
+    container.classList.remove("sorting");
+    g.items.forEach((x) => { x.classList.remove("dragging"); x.style.transform = ""; });
+    if (container.hasPointerCapture(g.id)) container.releasePointerCapture(g.id);
+  }
+  function lift(g: Drag): void {
+    g.up = true;
+    g.slots = g.items.map((x) => { const r = x.getBoundingClientRect(); return { x: r.left + off.x, y: r.top + off.y, w: r.width, h: r.height }; });
+    container.setPointerCapture(g.id);
+    container.classList.add("sorting"); g.el.classList.add("dragging");
+    watch.observe(container, { childList: true });
+    g.frame = requestAnimationFrame(tick);
+  }
+  /** 화면 위아래 끝에 대고 있으면 천천히 넘겨요 */
+  function tick(): void {
+    if (!d) return;
+    const v = d.y < 70 ? d.y - 70 : d.y > innerHeight - 110 ? d.y - innerHeight + 110 : 0;
+    if (v) { const was = off.y; window.scrollBy(0, Math.max(-14, Math.min(14, v / 5))); if (off.y !== was) place(d); }
+    d.frame = requestAnimationFrame(tick);
+  }
+  function place(g: Drag): void {
+    const dx = g.x + off.x - g.sx, dy = g.y + off.y - g.sy, me = g.slots[g.from];
+    g.to = nearestSlot(g.slots, me.x + me.w / 2 + dx, me.y + me.h / 2 + dy);
+    g.el.style.transform = `translate(${dx}px, ${dy}px) scale(1.02)`;
+    settle(g, false);
+  }
+  function settle(g: Drag, mine: boolean): void {
+    const order = moveItem(g.items.map((_, i) => i), g.from, g.to);
+    slotsAfter(g.slots, order).forEach((s, at) => {
+      const i = order[at];
+      if (i === g.from && !mine) return;
+      const x = s.x - g.slots[i].x, y = s.y - g.slots[i].y;
+      g.items[i].style.transform = x || y ? `translate(${x}px, ${y}px)` : "";
+    });
+  }
+  container.addEventListener("pointerdown", (e) => {
+    const t = e.target as Element, el = t.closest<HTMLElement>(itemSelector);
+    if (d || !el || e.button !== 0 || t.closest("button, a, input, select")) return;
+    if (e.pointerType !== "mouse" && !t.closest(".handle")) return;
+    const items = [...container.querySelectorAll<HTMLElement>(itemSelector)], from = items.indexOf(el);
+    if (items.length < 2) return;
+    if (e.pointerType === "mouse") e.preventDefault(); // 글자가 선택되지 않게
+    d = { id: e.pointerId, el, items, from, to: from, slots: [], sx: e.clientX + off.x, sy: e.clientY + off.y, x: e.clientX, y: e.clientY, up: false, frame: 0, bye: new AbortController() };
+    const o = { signal: d.bye.signal };
+    addEventListener("pointermove", move, o); addEventListener("pointerup", drop, o);
+    addEventListener("pointercancel", (c) => { if (d && c.pointerId === d.id) stop(); }, o);
+    addEventListener("keydown", (k) => { if (k.key === "Escape" && d?.up) { k.preventDefault(); stop(); } }, o);
   });
-  const where = (e: DragEvent, it: Element) => {
-    const r = it.getBoundingClientRect();
-    return horizontal ? (e.clientX - r.left > r.width / 2) : (e.clientY - r.top > r.height / 2);
+  const move = (e: PointerEvent): void => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!container.isConnected) { stop(); return; }
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.up) { if (Math.hypot(d.x + off.x - d.sx, d.y + off.y - d.sy) < 4) return; lift(d); }
+    place(d);
   };
-  container.addEventListener("dragover", (e) => {
-    if (from < 0) return;
-    const it = (e.target as Element).closest(itemSelector);
-    if (!it) return;
-    e.preventDefault();
-    items().forEach((x) => x.classList.remove("drop-before", "drop-after"));
-    it.classList.add(where(e, it) ? "drop-after" : "drop-before");
-  });
-  container.addEventListener("drop", (e) => {
-    if (from < 0) return;
-    const it = (e.target as Element).closest<HTMLElement>(itemSelector);
-    e.preventDefault();
-    if (it) {
-      let to = items().indexOf(it);
-      if (where(e, it)) to++;
-      if (to > from) to--;
-      if (to !== from) onMove(from, to);
-    }
-    from = -1; clear();
-  });
-  container.addEventListener("dragend", () => { from = -1; clear(); });
+  const drop = (e: PointerEvent) => {
+    const g = d;
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.up) { stop(); return; }
+    // 끌고 놓은 자리의 누름은 받지 않아요
+    const eat = (c: Event) => { c.preventDefault(); c.stopPropagation(); };
+    container.addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => container.removeEventListener("click", eat, true), 0);
+    const { from, to } = g;
+    cancelAnimationFrame(g.frame);
+    g.el.classList.add("landing"); settle(g, true);
+    const done = () => { g.el.classList.remove("landing"); if (d === g) stop(); if (to !== from && container.isConnected) onMove(from, to); };
+    if (calm()) done(); else setTimeout(done, 160);
+    g.id = -1; // 내려앉는 동안의 손가락 움직임은 보지 않아요
+  };
+}
+
+/**
+ * 화살표·이름순·빼기로 목록을 새로 그릴 때 줄이 있던 자리에서 새 자리로 미끄러져요(같은 줄은 data-k 로 찾아요). 썸네일은 돌린 쪽으로 돌아가요.
+ * 움직임을 줄인 기기에서는 바로 바뀌어요
+ */
+export function slideRows<T>(container: HTMLElement, rowSel: string, act: () => T): T {
+  if (calm()) return act();
+  const pic = (r: HTMLElement) => r.querySelector<HTMLElement>(".tbox > img, .tbox > canvas");
+  const turn = (r: HTMLElement) => Number(/rotate\((-?\d+)deg\)/.exec(pic(r)?.style.transform ?? "")?.[1] ?? 0);
+  const was = new Map([...container.querySelectorAll<HTMLElement>(rowSel)].map((r) => [r.dataset.k, { b: r.getBoundingClientRect(), a: turn(r) }]));
+  const out = act();
+  const ease = { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" };
+  for (const r of container.querySelectorAll<HTMLElement>(rowSel)) {
+    const w = was.get(r.dataset.k);
+    if (!w) continue;
+    const n = r.getBoundingClientRect(), x = w.b.left - n.left, y = w.b.top - n.top, a = turn(r);
+    if (x || y) r.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], ease);
+    const p = a !== w.a ? pic(r) : null;
+    if (p) { const from = a - ((((a - w.a + 540) % 360) + 360) % 360 - 180); p.animate([{ transform: `rotate(${from}deg) scale(${from % 180 ? 0.75 : 1})` }, { transform: p.style.transform }], ease); }
+  }
+  return out;
 }
 export { moveItem };
 
